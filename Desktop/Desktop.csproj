@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- The bundled runtime resolves a different .NET ILLink pack from the SDK default. -->
+    <NuGetLockFilePath Condition="'$(SelfContained)' == 'true'">packages.full.lock.json</NuGetLockFilePath>
+    <AssemblyName>StellarisConcord</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets/concord.ico</ApplicationIcon>
+    <DefineConstants Condition="'$(ConcordSmoke)' == 'true'">$(DefineConstants);CONCORD_SMOKE</DefineConstants>
+    <Product>群星同调院</Product>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <RuntimeFrameworkVersion Condition="'$(SelfContained)'=='true'">10.0.16</RuntimeFrameworkVersion>
+    <UseAppHost>true</UseAppHost>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Local/Local.csproj"/>
+    <Resource Include="Assets/*.png"/>
+    <Resource Include="Fonts/NotoSansSC-Regular.otf"/>
+    <EmbeddedResource Include="Fonts/NOTICE.txt" LogicalName="FontNotice.txt"/>
+    <EmbeddedResource Include="Fonts/OFL.txt" LogicalName="FontLicense.txt"/>
+    <EmbeddedResource Include="../THIRD-PARTY-NOTICES.txt" LogicalName="ThirdParty.txt"/>
+    <EmbeddedResource Include="../LICENSE" LogicalName="GPL.txt"/>
+  </ItemGroup>
+</Project>

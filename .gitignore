@@ -1,0 +1,13 @@
+**/bin/
+**/obj/
+**/Data/
+.vs/
+.idea/
+artifacts/
+*.user
+*.db*
+*.sqlite*
+*.environment.json
+*.concord
+*.log
+*.pfx

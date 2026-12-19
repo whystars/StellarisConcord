@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Core/Core.csproj"/>
+    <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.16"/>
+    <PackageReference Include="SQLitePCLRaw.bundle_winsqlite3" Version="2.1.11"/>
+  </ItemGroup>
+</Project>

@@ -1,0 +1,41 @@
+name: Windows build
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    env:
+      RestoreLockedMode: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.301'
+      - name: Restore both runtime configurations with locked dependencies
+        shell: pwsh
+        run: |
+          dotnet new globaljson --sdk-version 10.0.301 --roll-forward disable
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet restore --locked-mode
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet restore Desktop -p:SelfContained=true --locked-mode
+      - name: Build and test Windows packages
+        shell: pwsh
+        run: |
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (Test-Path -LiteralPath $compiler) {
+            ./packaging/build.ps1 -Iscc $compiler
+          } else {
+            ./packaging/build.ps1 -SkipInstaller
+          }
+      - name: Render both themes with sample data and validate embedded glyphs
+        shell: pwsh
+        run: ./packaging/check-ui.ps1
