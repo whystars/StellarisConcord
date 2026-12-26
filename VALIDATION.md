@@ -1,62 +1,36 @@
 # 群星同调院本地验证记录
 
-本记录描述开发机上的结果。界面试用时使用实际本机数据与模拟队友，不代表真实多人进房。
+本记录仅描述已在当前开发机执行的检查。自动化样例不代表真实多人联机成功。
 
-## v0.1.0-beta.1 发布前复测
+## v0.1.0-beta.2 已验证
 
-- 在 Windows 11 x64 上编译发布包，0 警告、0 错误。独立测试 28 项，加上本机环境共 32 项。三种 EXE 均带有 0.1.0-beta.1 产品版本，均未签名。
-- 将两个便携 EXE 分别复制到带中文和空格的新目录，改名后首次运行。两者均读到 83 个启用项及 83 个安装批次，均正常退出。
-- 使用专用的自带运行时单文件测试程序渲染 11 个界面。日间和夜间均实际使用内嵌 Noto Sans SC。检查已显示的文本块，未发现缺失字形或自动换行行高不足。人工查看两张首页图和长名称样例。
-- 875 × 580 逻辑尺寸下分别按 100%、125%、150% 输出长文本样例。覆盖中英文 Mod 名、长版本号、20 位批次号和长昵称。位图缩放无法验证 Windows 真机 DPI 切换、所有系统语言或任意 Mod 字符集。
-- 界面测试采用虚构的四名玩家，覆盖导入、切换视图、替换一人数据和消除差异。发布用图只取自这套样例。
+- Windows 11 Pro 23H2 x64，系统 Build 22631，.NET SDK 10.0.301，已安装 .NET 10 Desktop Runtime。
+- `dotnet build StellarisConcord.slnx -c Release` 完成，0 警告、0 错误。
+- `dotnet run --project Tests -c Release` 的 39 项测试通过，包含快照拒绝、签名清单篡改、GitHub 发布数据、镜像回退、下载摘要和篡改包拒绝。
+- `packaging/build.ps1` 成功生成便携版和安装版。便携启动器约 10.1 MiB，安装包约 9.1 MiB。发布 EXE 尚无 Authenticode 签名。
+- `packaging/check-ui.ps1` 完成合成数据下的 11 个界面场景，覆盖日间、夜间、长文本和 100% / 125% / 150% 缩放，字体检查通过。
+- 将便携 EXE 复制到包含中文和空格的新目录后启动。原生启动器识别已安装运行时，成功展开并启动框架依赖 WPF 应用，关闭后启动器正常退出。
 
-## 首轮 0.1.0 开发版基线
+## 尚未验收
 
-| 检查 | 结果 |
-|---|---|
-| Windows 11 x64，系统版本 10.0.22631，.NET SDK 10.0.301 | Release 编译通过，0 警告、0 错误 |
-| 核心与本机测试 | 32 项通过，其中 28 项独立检查、4 项本地样本及环境检查 |
-| 本机快速采集 | 83 个启用项，83 个安装批次，启动器与加载清单一致。进程内重复读取约 19 毫秒 |
-| 实际文件扫描 | 42,536 个文件，13,711,715,213 字节。强制完整读取约 14.6 秒，复用全部缓存约 2.2 秒，未完成 0 项 |
-| 合成 10 人各 100 项 | 对比逻辑约 1 毫秒，未包含文件导入和界面渲染 |
-| 本机复制体积 | 83 项结果压缩文本约 6,300 字符。聊天软件若截断，直接发 .concord 文件 |
-| WPF 试用 | 本机快查、四份样本导入、两种主题、三种对比视图、930 × 625 小窗口和复查后消除差异均通过 |
-| 独立便携包 | 各自仅复制一个 EXE 到带空格与中文的新目录，分别启动，读回历史中 83 个启用项和 83 个批次，正常关闭 |
-| 启动耗时 | 最后一次从新目录启动到检测到首次历史写入，完整版约 1.79 秒，精简版约 0.83 秒。单机抽样，未测首次可交互时间 |
-| 安装器 | 正式包编译完成。另用关闭卸载注册与开始菜单写入的隔离测试包，验证运行时检测、临时工作目录及文件安装 |
-
-本机默认临时目录曾拒绝 .NET 自解压。完整版将运行时放入便携数据目录。安装引导程序为安装子进程准备可写临时目录，不修改全局环境变量。两个便携包已在不预设额外环境变量的情况下重测。
-
-## 未验收
-
-- Windows 10、未装 .NET 的干净机器、其他 Windows 用户、不同系统缩放与磁盘性能。
-- 正式安装包的完整安装、升级、卸载和缺少运行时的下载流程。发布包未进行代码签名。
-- 两台实际电脑互传、群聊传输和真实联机校验码。请以游戏内结果为准。
-- 可选联网查询仅验证了响应解析，未用玩家的实际 Mod 列表发起在线请求。
-- 远端验证请查看对应提交的 [Windows 构建记录](https://github.com/whystars/StellarisConcord/actions/workflows/windows.yml)。
+- Windows 10、不同 Windows 用户以及没有 .NET Desktop Runtime 的干净系统。微软当前 .NET 10 支持表对 Windows 10 限于 LTSC 与 Enterprise 版本，Home / Pro 兼容性仍需实测，详见[微软支持列表](https://learn.microsoft.com/en-us/dotnet/core/install/windows#supported-versions)。
+- 安装包在隔离 Windows 用户目录中的完整安装、覆盖升级、卸载和无运行时提示流程。
+- 应用对真实 GitHub release 的端到端升级，和真实镜像的传输。更新器目前通过带合成 HTTP 响应与测试密钥的自动化测试验证。
+- 另一台电脑互传、群聊传输、真实多人联机及游戏内校验码。
+- 不同 .NET 10 servicing 版本和各类显示缩放设备。
 
 ## 复现
 
-在项目目录运行以下命令。默认测试使用合成数据，额外的本机模式会读取 Steam 和同级旧版样本（如果存在）。性能测量完整读取全部启用 Mod 并写入测试缓存，建议游戏和 Steam 下载空闲时执行。
+在项目目录运行：
 
 ```powershell
-dotnet build -c Release
+dotnet restore --locked-mode
+dotnet build StellarisConcord.slnx -c Release
 dotnet run --project Tests -c Release
-dotnet run --project Tests -c Release -- --local
-dotnet run --project Tests -c Release -- --local --measure
-```
-
-运行下列命令可重复生成合成数据的界面检查结果，输出在 `artifacts/ui-fixture`。
-
-```powershell
 .\packaging\check-ui.ps1
+.\packaging\build.ps1 -Iscc "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
 ```
 
-另可使用真实数据做 WPF 桌面试用，要求本机有至少两个启用的创意工坊 Mod 和可用的官方启动器清单。使用测试专用输出目录，生成的演示校验文件和截图仅供本地查看。
+`--local` 会读取当前 Steam 与官方启动器数据。界面检查使用合成结果，不会把本机校验数据写入截图。
 
-```powershell
-dotnet build Desktop -c Release -p:ConcordSmoke=true -o artifacts/smoke
-.\artifacts\smoke\StellarisConcord.exe
-```
-
-桌面试用版会在检查后自行退出，结果写在 artifacts/smoke/smoke.txt。用于日常运行的程序在 `artifacts/releases/0.1.0-beta.1/`。
+远端 Windows 构建状态见 [GitHub Actions](https://github.com/whystars/StellarisConcord/actions/workflows/windows.yml)。

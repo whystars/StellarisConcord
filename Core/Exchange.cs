@@ -52,13 +52,12 @@ public static class Exchange
         }
         using var doc = JsonDocument.Parse(text, new JsonDocumentOptions { MaxDepth = 32 });
         var root = doc.RootElement;
-        var fmt = Field(root, "Format");
+        var fmt = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("Format", out var format) ? format.ToString() : "";
         if (fmt == "StellarisConcord/1" && new[] { "Time", "CompleteList", "OrderKnown" }.Any(k => !root.TryGetProperty(k, out _)))
             throw new InvalidDataException("时间或校验范围缺失，请重新导出");
         Snapshot s = fmt switch
         {
             "StellarisConcord/1" => root.Deserialize<Snapshot>(Options)!,
-            "stellaris-playset-environment/v2" or "stellaris-playset-environment/v3" => Legacy(root, fmt),
             _ => throw new InvalidDataException("无法识别校验结果格式")
         };
         static bool Text(string? v, int max = 320) => v != null && v.Length <= max && !v.Any(char.IsControl);
@@ -76,38 +75,5 @@ public static class Exchange
                 throw new InvalidDataException("Mod 记录无效或存在重复 ID");
         }
         return s;
-    }
-    static string Field(JsonElement e, string key) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(key, out var v) ? v.ToString() : "";
-    static JsonElement Obj(JsonElement e, string key) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(key, out var v) ? v : default;
-    static Snapshot Legacy(JsonElement root, string fmt)
-    {
-        var version = fmt[^2..];
-        var mods = root.GetProperty("EnabledMods").EnumerateArray().OrderBy(x => int.Parse(Field(x, "Position"))).Select(x =>
-        {
-            var manifest = Obj(x, "LocalWorkshopManifest");
-            var fp = Obj(x, "DirectoryFingerprint");
-            var hash = Field(fp, "TreeSha256");
-            return new Mod(Field(x, "SteamId"), Field(x, "DisplayName"))
-            {
-                Version = Field(x, "Version"),
-                Supports = Field(x, "SupportedVersion"),
-                Batch = Field(manifest, "Manifest"),
-                Updated = long.TryParse(Field(manifest, "TimeUpdated"), out var t) ? t : 0,
-                Warning = Field(Obj(x, "LocalDescriptor"), "Exists") == "True" ? "" : "旧快照未找到描述文件，请核实",
-                Hash = hash,
-                Algorithm = hash == "" ? "" : "legacy-" + version
-            };
-        }).ToArray();
-        var candidates = Obj(Obj(root, "SteamDiscovery"), "Candidates");
-        var build = candidates.ValueKind == JsonValueKind.Array ? candidates.EnumerateArray().Select(x => Field(x, "GameBuildId")).FirstOrDefault(x => x != "") : "";
-        DateTimeOffset.TryParse(Field(root, "GeneratedAtUtc"), out var time);
-        return new("旧版玩家", "旧版播放集", build ?? "", mods)
-        {
-            Time = time,
-            Source = version,
-            OrderKnown = false,
-            CompleteList = false,
-            Warning = "旧快照可能采用规则列表，启用范围和顺序待核实"
-        };
     }
 }

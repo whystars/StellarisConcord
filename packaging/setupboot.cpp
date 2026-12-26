@@ -10,7 +10,7 @@
 
 namespace fs=std::filesystem;
 static int fail() {
-    MessageBoxW(nullptr,L"无法准备安装文件。请把安装包移至可写目录，或使用便携完整版。",L"群星同调院",MB_ICONERROR);
+    MessageBoxW(nullptr,L"无法准备安装文件。请把安装包移至可写目录后重试。",L"群星同调院",MB_ICONERROR);
     return 1;
 }
 struct Workspace {

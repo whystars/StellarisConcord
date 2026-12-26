@@ -1,0 +1,25 @@
+#pragma code_page(65001)
+#include <windows.h>
+#include "../artifacts/version.h"
+1 ICON "../Desktop/Assets/concord.ico"
+1 VERSIONINFO
+FILEVERSION CONCORD_NUMBERS
+PRODUCTVERSION CONCORD_NUMBERS
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+ BLOCK "StringFileInfo"
+ BEGIN
+  BLOCK "080404b0"
+  BEGIN
+   VALUE "FileDescription", "群星同调院 · 应用启动器"
+   VALUE "ProductName", "Stellaris Concord"
+   VALUE "ProductVersion", CONCORD_VERSION
+   VALUE "FileVersion", CONCORD_VERSION
+  END
+ END
+ BLOCK "VarFileInfo"
+ BEGIN
+  VALUE "Translation", 0x0804,1200
+ END
+END

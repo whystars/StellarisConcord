@@ -153,12 +153,6 @@ public partial class Main
     bool Join(Snapshot s, bool draw = true)
     {
         bool mine = ReferenceEquals(s, local?.Data);
-        if (s.Source is "v2" or "v3")
-        {
-            var nick = Ask("为旧快照填写昵称", "");
-            if (nick == null) return false;
-            s = s with { Player = nick };
-        }
         var result = roster.Add(s);
         if (result == Admission.Confirm)
         {

@@ -11,7 +11,7 @@ Microsoft.Data.Sqlite.Core 10.0.16
 Copyright (c) Microsoft Corporation. All rights reserved. MIT.
 https://github.com/dotnet/efcore
 
-.NET / Microsoft.WindowsDesktop.App (self-contained distribution only)
+.NET / Microsoft.WindowsDesktop.App (user-installed prerequisite)
 https://github.com/dotnet/runtime
 https://github.com/dotnet/wpf
 

@@ -17,16 +17,18 @@ OutputDir=..\artifacts\installer
 OutputBaseFilename=StellarisConcord-Setup-x64
 Compression=lzma2
 SolidCompression=yes
-CloseApplications=no
+CloseApplications=force
+RestartApplications=no
 
 [Files]
-Source: "..\artifacts\lite\StellarisConcord.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\artifacts\app\StellarisConcord.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\artifacts\app\StellarisConcordLauncher.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "installed.mode"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{userprograms}\群星同调院"; Filename: "{app}\StellarisConcord.exe"
+Name: "{userprograms}\群星同调院"; Filename: "{app}\StellarisConcordLauncher.exe"
 
 [Messages]
 SetupWindowTitle=安装 %1
@@ -46,17 +48,46 @@ FinishedLabelNoIcons=已安装 [name]。
 FinishedLabel=已安装 [name]，可从开始菜单打开。
 
 [Code]
-function HasDesktopRuntime(): Boolean;
-var Versions: TArrayOfString;
-    I: Integer;
+function RuntimeAt(Root: String): Boolean;
+var FindRec: TFindRec;
+    Pattern: String;
 begin
   Result := False;
-  if RegGetValueNames(HKLM32, 'SOFTWARE\dotnet\Setup\InstalledVersions\x64\sharedfx\Microsoft.WindowsDesktop.App', Versions) then
-    for I := 0 to GetArrayLength(Versions)-1 do
-      if (Pos('10.0.', Versions[I]) = 1) and (Pos('-',Versions[I]) = 0) then begin
-        Result := True;
-        Exit;
-      end;
+  if Root = '' then Exit;
+  Pattern := AddBackslash(Root) + 'shared\Microsoft.WindowsDesktop.App\*';
+  if FindFirst(Pattern, FindRec) then begin
+    try
+      repeat
+        if ((FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0) and
+           (Copy(FindRec.Name, 1, 5) = '10.0.') and (Pos('-', FindRec.Name) = 0) then begin
+          Result := True;
+          Exit;
+        end;
+      until not FindNext(FindRec);
+    finally
+      FindClose(FindRec);
+    end;
+  end;
+end;
+
+function RuntimeRoot(Hive: Integer): String;
+begin
+  Result := '';
+  if Hive = 0 then
+    RegQueryStringValue(HKLM64, 'SOFTWARE\dotnet\Setup\InstalledVersions\x64\sharedhost', 'Path', Result)
+  else
+    RegQueryStringValue(HKCU64, 'SOFTWARE\dotnet\Setup\InstalledVersions\x64\sharedhost', 'Path', Result);
+end;
+
+function HasDesktopRuntime(): Boolean;
+var Root: String;
+begin
+  Root := RuntimeRoot(0);
+  if RuntimeAt(Root) then begin Result := True; Exit; end;
+  Root := RuntimeRoot(1);
+  if RuntimeAt(Root) then begin Result := True; Exit; end;
+  if RuntimeAt(ExpandConstant('{autopf}\dotnet')) then begin Result := True; Exit; end;
+  Result := RuntimeAt(ExpandConstant('{localappdata}\Microsoft\dotnet'));
 end;
 
 function InitializeSetup(): Boolean;
@@ -64,7 +95,7 @@ var Code: Integer;
 begin
   Result := HasDesktopRuntime();
   if not Result and not WizardSilent() then begin
-    if MsgBox('未检测到 .NET 10 桌面运行时（x64）。是否打开微软下载页？安装运行时后请重新运行本安装包，或直接使用自带运行时的便携完整版。',mbConfirmation,MB_YESNO) = IDYES then
+    if MsgBox('未检测到 .NET 10 Desktop Runtime（x64）。它不会随本应用安装。是否打开微软官方下载页？安装完成后请重新运行安装包。',mbConfirmation,MB_YESNO) = IDYES then
       ShellExec('open', 'https://dotnet.microsoft.com/download/dotnet/10.0', '', '', SW_SHOWNORMAL, ewNoWait, Code);
   end;
 end;

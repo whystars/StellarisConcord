@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using Concord;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 
 int checks = 0;
 void Check(bool ok, string label)
@@ -29,14 +32,6 @@ Check(Comparison.Run([Player("a", identical), Player("b", old)]).Single().Reason
 var resolved = Player("乙", newer, b, c) with { Time = party[1].Time.AddSeconds(30) };
 Check(Comparison.Run([Player("甲", newer, b, c), resolved, Player("丙", newer, b, c), party[3]]).Count == 0, "clean recheck");
 Check(Exchange.Decode(Exchange.Encode(party[0])).Mods[0].Batch == old.Batch, "lossless clipboard");
-var legacyFile = Path.Combine("..", "playsets", "PVP Reborn.environment.json");
-if (args.Contains("--local") && File.Exists(legacyFile))
-{
-    var imported = Exchange.Decode(Exchange.ReadFile(legacyFile));
-    var roundTrip = Exchange.Decode(Exchange.Encode(imported));
-    Check(roundTrip.Mods.Count(m => m.Warning != "") == 3 && !roundTrip.OrderKnown &&
-        roundTrip.Mods.Count(m => ulong.TryParse(m.Batch, out var v) && v > 9007199254740991) == 77, "real v2 legacy evidence");
-}
 if (args.Contains("--local"))
 {
     var local = Scanner.Read("自检");
@@ -44,15 +39,6 @@ if (args.Contains("--local"))
     var shared = Exchange.FileText(local.Data);
     Check(local.Data.Mods.Length > 0 && local.Data.Mods.All(m => m.Batch != "") && local.Data.Build != "" && !local.Conflict, "Steam and official launcher");
     Check(!shared.Contains(@":\") && !shared.Contains("SteamLibrary") && !shared.Contains("subscribedby"), "no paths or accounts");
-    var aPath = Path.Combine("..", "playsets", "PVP Reborn.4.6-DWOF.json");
-    var bPath = Path.Combine("..", "playsets", "PVP Reborn.4.6-DWOF-BPV.json");
-    if (File.Exists(aPath) && File.Exists(bPath))
-    {
-        var first = Scanner.Read("A", export: aPath).Data;
-        var second = Scanner.Read("B", export: bPath).Data;
-        var changes = Comparison.Run([first, second]);
-        Check(changes.All(x => x.Id != "@order") && changes.Single(x => x.Reason.Contains("启用状态不同")).Id == "3556222090", "real BPV insertion without cascading order alerts");
-    }
     Console.WriteLine($"Exchange: {Exchange.Encode(local.Data).Length} characters");
 }
 var roster = new Roster();
@@ -107,9 +93,92 @@ if (args.Contains("--measure"))
 }
 var pub = WorkshopUpdate.Parse("""{"response":{"publishedfiledetails":[{"result":1,"publishedfileid":"100","consumer_app_id":281990,"time_updated":600},{"result":1,"publishedfileid":"200","consumer_app_id":11,"time_updated":300}]}}""");
 Check(pub.Count == 1 && pub["100"] == 600, "online lookup ignores unrelated game; leaves offline records intact");
-var legacyBrowser = Exchange.Decode("""{"Format":"stellaris-playset-environment/v3","GeneratedAtUtc":"2026-12-20T00:00:00Z","EnabledMods":[{"SteamId":"100","Position":0,"DisplayName":"A","LocalDescriptor":{"Exists":true},"LocalWorkshopManifest":{"Manifest":"1256707777777777777"}}]}""");
-Check(!legacyBrowser.CompleteList && !legacyBrowser.OrderKnown && legacyBrowser.Mods.Single().Batch == "1256707777777777777", "v3 imports partial evidence");
 bool Reject(string raw) { try { Exchange.Decode(raw); return false; } catch { return true; } }
+Check(Reject("""{"Format":"unsupported","Items":[]}"""), "unrecognized exchange schema rejected");
+using (var signer = ECDsa.Create(ECCurve.CreateFromFriendlyName("nistP256")))
+{
+    var publicKey = signer.ExportSubjectPublicKeyInfoPem();
+    byte[] payload = Encoding.UTF8.GetBytes("""{"schema":1,"version":"0.1.0-beta.2","tag":"v0.1.0-beta.2","notes":"Preview","portable":{"name":"StellarisConcord-Portable-x64.exe","size":1234,"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"installer":{"name":"StellarisConcord-Setup-x64.exe","size":5678,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}}""");
+    byte[] signature = signer.SignData(payload, HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
+    var verified = UpdateManifest.Verify(payload, signature, publicKey);
+    Check(verified?.Version == "0.1.0-beta.2" && verified.Portable.Size == 1234, "signed update manifest accepted");
+    payload[15] ^= 1;
+    Check(UpdateManifest.Verify(payload, signature, publicKey) == null, "tampered update manifest rejected");
+    Check(UpdateManifest.IsNewer("0.1.0-beta.2", "0.1.0-beta.1"), "newer preview found");
+    Check(UpdateManifest.IsNewer("0.1.0", "0.1.0-beta.2"), "stable release supersedes preview");
+    Check(!UpdateManifest.IsNewer("0.1.0-beta.1", "0.1.0-beta.2"), "older preview rejected");
+    Check(UpdateManifest.VerifyAsset(Encoding.ASCII.GetBytes("abc"),
+        new("StellarisConcord-Portable-x64.exe", 3, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")), "download asset hash verified");
+
+    var packageBytes = Encoding.UTF8.GetBytes("signed package sample");
+    var packageHash = Convert.ToHexStringLower(SHA256.HashData(packageBytes));
+    var updateJson = JsonSerializer.SerializeToUtf8Bytes(new
+    {
+        schema = 1,
+        version = "0.1.0-beta.2",
+        tag = "v0.1.0-beta.2",
+        notes = "Preview",
+        portable = new { name = "StellarisConcord-Portable-x64.exe", size = packageBytes.Length, sha256 = packageHash },
+        installer = new { name = "StellarisConcord-Setup-x64.exe", size = packageBytes.Length, sha256 = packageHash }
+    });
+    var updateSignature = signer.SignData(updateJson, HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
+    var signatureText = Encoding.ASCII.GetBytes(Convert.ToBase64String(updateSignature));
+    var api = new Uri("https://unit.test/releases");
+    var packageUri = new Uri("https://unit.test/portable.exe");
+    var assetsJson = JsonSerializer.SerializeToUtf8Bytes(new[]
+    {
+        new { draft = false, tag_name = "v0.1.0-beta.2", assets = new[]
+        {
+            new { name = "update.json", browser_download_url = "https://unit.test/update.json" },
+            new { name = "update.sig", browser_download_url = "https://unit.test/update.sig" },
+            new { name = "StellarisConcord-Portable-x64.exe", browser_download_url = packageUri.ToString() },
+            new { name = "StellarisConcord-Setup-x64.exe", browser_download_url = "https://unit.test/setup.exe" }
+        }}
+    });
+    using var updateClient = new HttpClient(new TestHandler(uri => uri.AbsoluteUri switch
+    {
+        "https://unit.test/releases" => assetsJson,
+        "https://unit.test/update.json" => updateJson,
+        "https://unit.test/update.sig" => signatureText,
+        "https://unit.test/portable.exe" => packageBytes,
+        "https://unit.test/setup.exe" => packageBytes,
+        "https://unit.test/mirror/latest/update.json" => updateJson,
+        "https://unit.test/mirror/latest/update.sig" => signatureText,
+        "https://unit.test/mirror/v0.1.0-beta.2/StellarisConcord-Portable-x64.exe" => packageBytes,
+        _ => throw new HttpRequestException("synthetic offline route")
+    }));
+    var updates = new ReleaseUpdates(updateClient, api, publicKey);
+    var githubOffer = await updates.CheckAsync(UpdateSourceChoice.GitHub, "", false);
+    Check(githubOffer.SourceName == "GitHub" && githubOffer.Release.Version == "0.1.0-beta.2" && githubOffer.Package == packageUri,
+        "GitHub release manifest and signature verified");
+    var mirrorOffer = await updates.CheckAsync(UpdateSourceChoice.Mirror, "https://unit.test/mirror", false);
+    Check(mirrorOffer.SourceName == "镜像" && mirrorOffer.Package.AbsolutePath.Contains("v0.1.0-beta.2"), "mirror resolves signed release package");
+    var fallbackOffer = await new ReleaseUpdates(new HttpClient(new TestHandler(uri => uri.AbsoluteUri switch
+    {
+        "https://unit.test/releases" => throw new HttpRequestException("offline"),
+        "https://unit.test/mirror/latest/update.json" => updateJson,
+        "https://unit.test/mirror/latest/update.sig" => signatureText,
+        "https://unit.test/mirror/v0.1.0-beta.2/StellarisConcord-Portable-x64.exe" => packageBytes,
+        _ => throw new HttpRequestException("missing")
+    })), api, publicKey).CheckAsync(UpdateSourceChoice.Automatic, "https://unit.test/mirror", false);
+    Check(fallbackOffer.SourceName == "镜像", "automatic source falls back to configured mirror");
+    var downloadFolder = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, "update-" + Guid.NewGuid()));
+    try
+    {
+        var downloaded = await updates.DownloadVerifiedAsync(packageUri, githubOffer.Release.Portable,
+            Path.Combine(downloadFolder.FullName, "package.exe"));
+        Check(File.ReadAllBytes(downloaded).SequenceEqual(packageBytes), "update package downloaded after SHA-256 verification");
+        using var badClient = new HttpClient(new TestHandler(_ => Encoding.UTF8.GetBytes("tampered")));
+        try
+        {
+            await new ReleaseUpdates(badClient, api, publicKey).DownloadVerifiedAsync(packageUri,
+                githubOffer.Release.Portable, Path.Combine(downloadFolder.FullName, "bad.exe"));
+            Check(false, "tampered update package rejected");
+        }
+        catch (InvalidDataException) { Check(!File.Exists(Path.Combine(downloadFolder.FullName, "bad.exe")), "tampered update package rejected"); }
+    }
+    finally { downloadFolder.Delete(true); }
+}
 Check(Reject(Exchange.Encode(party[0])[..^4]), "truncated clipboard");
 Check(Reject(Exchange.FileText(Player("甲", old, old))), "duplicate IDs rejected");
 Check(Comparison.Run([Player("A", b, c), Player("B", c, b), Player("C", b, c), Player("D", old)]).Any(x => x.Id == "@order"), "subgroup order is not lost");
@@ -121,3 +190,12 @@ Check(Comparison.Run([Player("A", old), Player("B", old with { Name = "new label
 Check(Comparison.Run([Player("A", old), Player("B", old) with { Build = "2" }]).Single().Id == "@game", "game builds");
 Check(Reject("""{"Format":"StellarisConcord/1","Player":"X","Playset":"demo","Build":"1","Mods":[]}"""), "new snapshot must include time and scope");
 Console.WriteLine($"{checks} checks passed");
+
+sealed class TestHandler(Func<Uri, byte[]> response) : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var bytes = response(request.RequestUri ?? throw new InvalidOperationException("Missing request URI."));
+        return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) });
+    }
+}

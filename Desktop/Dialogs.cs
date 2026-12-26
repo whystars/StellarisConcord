@@ -76,7 +76,9 @@ public partial class Main
     bool EnsureName() { if (prefs.Player == "") EditName(); return prefs.Player != ""; }
     void Settings()
     {
-        string? theme = null, library = null; bool fun = prefs.Blessings;
+        string? theme = null, library = null; bool fun = prefs.Blessings, checkUpdates = false;
+        var updateSource = Enum.TryParse<UpdateSourceChoice>(prefs.UpdateSource, out var savedSource) ? savedSource : UpdateSourceChoice.Automatic;
+        string mirrorUrl = prefs.MirrorUrl;
         Dialog("同调院设置", (w, p) =>
         {
             p.Children.Add(Para("外观", accent));
@@ -98,15 +100,28 @@ public partial class Main
                 if (dir.ShowDialog(w) == true) path.Text = dir.FolderName;
             }), B("恢复自动识别", () => path.Text = "", "plain"));
             controls.Margin = new Thickness(0, 9, 0, 12); controls.IsEnabled = !busy; p.Children.Add(controls);
+            p.Children.Add(Para("应用更新", accent));
+            var updateModes = new ComboBox { MinWidth = 185, Height = 36, Margin = new Thickness(0, 0, 0, 8), Background = panel, Foreground = fg };
+            foreach (var mode in Enum.GetValues<UpdateSourceChoice>())
+                updateModes.Items.Add(new ComboBoxItem { Content = mode switch { UpdateSourceChoice.Automatic => "自动选择 GitHub / 镜像", UpdateSourceChoice.GitHub => "只用 GitHub", _ => "只用镜像" }, Tag = mode });
+            updateModes.SelectedIndex = (int)updateSource;
+            updateModes.SelectionChanged += (_, _) => { if (updateModes.SelectedItem is ComboBoxItem item && item.Tag is UpdateSourceChoice mode) updateSource = mode; };
+            p.Children.Add(updateModes);
+            var mirror = Input(mirrorUrl); mirror.MaxLength = 512; mirror.ToolTip = "镜像根地址，如 https://mirror.example/concord";
+            p.Children.Add(mirror);
+            p.Children.Add(Para("镜像目录需提供 latest/update.json、latest/update.sig 和版本目录中的发布文件。签名验证由应用完成。", muted));
+            p.Children.Add(B("立即检查更新", () => { library = path.Text; fun = bless.IsChecked == true; mirrorUrl = mirror.Text.Trim(); checkUpdates = true; w.Close(); }, "plain", IconName.Download));
             p.Children.Add(Para((portable ? "便携数据" : "用户数据") + "　" + folder, muted));
             if (readOnly) p.Children.Add(Para("目录不可写。请把便携版移动到可写文件夹。", amber));
-            var ok = B("保存设置", () => { library = path.Text; fun = bless.IsChecked == true; w.Close(); }, "primary");
+            var ok = B("保存设置", () => { library = path.Text; fun = bless.IsChecked == true; mirrorUrl = mirror.Text.Trim(); w.Close(); }, "primary");
             p.Children.Add(Row(ok, B("关于同调院", () => { w.Close(); About(); }, "link")));
         });
         if (library == null) return;
         bool rescan = prefs.Library != library;
         prefs.Library = library; prefs.Theme = theme ?? prefs.Theme; prefs.Blessings = fun;
+        prefs.UpdateSource = updateSource.ToString(); prefs.MirrorUrl = mirrorUrl;
         SavePrefs(); Theme(); Draw(); if (rescan) _ = Refresh();
+        if (checkUpdates) _ = CheckForUpdatesAsync(true);
     }
     void About()
     {

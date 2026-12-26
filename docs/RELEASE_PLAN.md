@@ -1,47 +1,48 @@
-# 群星同调院 GitHub 发布流程
+# 群星同调院发布流程
 
-[v0.1.0-beta.1](https://github.com/whystars/StellarisConcord/releases/tag/v0.1.0-beta.1) 为首个公开预览版，用于收集实际联机反馈。首发支持目标为 Windows 10 / 11 x64、Steam 版群星和官方 Paradox 启动器。
+当前公开预览为 v0.1.0-beta.2。beta.1 用户需要手动安装 beta.2 一次。之后的预览和稳定版由已验证的应用更新器分发。
 
-## 发布前检查
+## 构建与签名
 
-- 更新[中英文说明](../README.md)、合成数据截图、[预览版文案](PREVIEW.md)、问题模板和[验证记录](../VALIDATION.md)，确保版本与下载链接对应。
-- 核对 [GPL-3.0-only](../LICENSE) 全文、[第三方声明](../THIRD-PARTY-NOTICES.txt)、字体来源及许可。代码和打包脚本随源码提供。
-- 复核 Git 作者信息与提交清单。排除游戏文件、真实快照、日志、个人路径、缓存、构建目录、私钥和安装工具。检查截图只含演示数据。
-
-## 打包与发布
-
-1. 将检查过的更改合入 `main`。检查 Windows 工作流的打包和合成界面测试。工作流只读，无自动发布步骤。缺少 Inno Setup 时工作流只构建两个便携版。
-2. 在干净目录从待发布提交构建三个包，运行 [README 中的测试](../README.md)。核对产品版本和许可证，确认发布用程序为正常构建。记录实际验证范围。将标签 `v0.1.0-beta.1` 指向同一提交。
-3. 用同一标签导出对应完整源码，在发布目录生成 SHA-256 清单。以下命令在项目根目录执行，要求已有本地标签，发布目录只放本次产物。
+1. 安装 .NET 10 SDK、Visual Studio 2022 C++ x64 工具、Windows SDK 和 Inno Setup 6。
+2. 在项目根目录执行以下命令，确保依赖来自锁文件，测试与两个发布包成功。
+3. 创建只发便携版的发布构建后，签名更新清单。私钥保存在本机 LocalAppData\StellarisConcord\signing，绝不进 Git。要迁移发布流程，维护者需要通过安全渠道备份 P-256 私钥。公钥固定在应用中。
 
 ```powershell
-$version = '0.1.0-beta.1'
-$dir = "artifacts/releases/$version"
-$archive = "StellarisConcord-$version-source.zip"
-git archive --format=zip --prefix=StellarisConcord/ --output="$dir/$archive" "v$version"
-if ($LASTEXITCODE -ne 0) { throw 'Archive failed' }
-$names = @($archive, 'StellarisConcord-Portable-x64.exe', 'StellarisConcord-Portable-Lite-x64.exe', 'StellarisConcord-Setup-x64.exe')
-$rows = foreach ($name in $names) {
-    $hash = Get-FileHash -LiteralPath "$dir/$name" -Algorithm SHA256 -ErrorAction Stop
-    $hash.Hash.ToLowerInvariant() + '  ' + $name
-}
-$rows | Set-Content -LiteralPath "$dir/SHA256SUMS.txt" -Encoding ascii
+dotnet restore --locked-mode
+dotnet build StellarisConcord.slnx -c Release
+dotnet run --project Tests -c Release
+.\packaging\check-ui.ps1
+.\packaging\build.ps1 -Iscc "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+.\packaging\sign-update.ps1 -ReleaseDirectory .\artifacts\releases\0.1.0-beta.2
 ```
 
-4. 依照 [GitHub 发布说明](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository) 创建草稿，使用[首发文案](PREVIEW.md)。勾选 **Pre-release**，上传三个 EXE、源码 ZIP 和 `SHA256SUMS.txt`。下载草稿附件复核哈希与源码后再公开。预览版不标为稳定版。
-5. 通过 Issues 记录试用结果。若修复问题，递增为 `beta.2` 等新版本，保留旧版附件和复现记录。严重误判、数据暴露或无法启动时先明确公告受影响的版本。
+签名脚本产生 update.json 与 update.sig。清单绑定版本、标签、说明文字、两个下载包的文件名、长度和 SHA-256。应用先校验清单签名，再检查下载内容摘要。每个发布使用同一公钥。
 
-## 预览期最有价值的反馈
+## 发布检查
 
-| 场景 | 需要确认的结果 |
-|---|---|
-| 两人版本字符串相同、安装批次不同，恰好房主落后 | 玩家和房主各自能看到双方证据。较早一方更新后重新导入，记录差异是否消失、游戏是否进房 |
-| 三人启用状态为 2 对 1，或两人 1 对 1 | 多数建议有推测标识。平票、时间未知或冲突时不武断指定落后者 |
-| 文件和群聊文本分别传递一次 | 两端得出相同分组。截断或损坏的内容有可理解的提示。替换同名玩家后人数正确 |
-| 非中文系统、小窗口、跨屏幕移动 | 在 100%、125%、150% 实际缩放下检查两页、弹窗和两套主题，重点看中文、长名称、版本和完整批次 |
-| Windows 10 与 11，普通账户和无桌面运行时的环境 | 完整版首次启动、精简版提示、安装引导、升级、卸载和数据保留符合说明 |
-| 快查一致仍无法进房 | 对相同 Mod 进行深度校验，核实建议、耗时、复查结果与游戏内表现。单独测试自愿启用的在线查询 |
+- 确认版本、日期、README 和预览说明匹配。
+- 从清单逐个核对 EXE 名称、大小、哈希。便携版为单 EXE 原生启动器，应用本体依赖用户安装的 .NET 10 Desktop Runtime x64。
+- 测试 Windows 10、11，已装和未装运行时两种环境。检查两个启动器都能让玩家主动打开微软官方下载页。
+- 验证 GitHub 自动更新、立即检查、镜像选择、镜像故障回退、签名失败和摘要不符。
+- 在便携模式验证更新能替换启动 EXE、等待进程退出、启动新版本并保留 Data。安装模式验证安装程序可关闭旧应用且保留用户目录。
+- 通过 GitHub Actions 后，将完整源码 ZIP、两个 EXE、SHA256SUMS.txt、update.json、update.sig 上传为 Pre-release。设置远端标签与本地提交一致，公开前下载附件核对哈希。
+- beta.1 用户要手动安装 beta.2。之后的更新由应用处理。稳定版发布前必须在受支持的 Windows 10 / 11 环境补齐未验收项目。
 
-## 何时转稳定版
+## 镜像协议
 
-建议在两种 Windows 版本上复核上述安装与显示场景，收齐至少一次真实双人和一次三人以上对比反馈，覆盖一次实际的创意工坊更新不同步和修复复查。解决仍可复现的启动失败、数据损坏、隐私泄露和错误指定更新对象等问题。用候选提交再次跑完测试，更新已知限制，再决定是否发布 **v0.1.0**。没有固定倒计时。
+镜像根目录按以下结构发布与 GitHub 完全相同的签名文件和原始程序。
+
+```text
+mirror-root/
+  latest/update.json
+  latest/update.sig
+  v0.1.0-beta.2/StellarisConcord-Portable-x64.exe
+  v0.1.0-beta.2/StellarisConcord-Setup-x64.exe
+```
+
+镜像不重打包、不编辑清单，也不生成新的签名。把同一 release 的 signed manifest 和 assets 原样复制即可。设置里手动指定镜像根地址。自动模式只有在 GitHub 检查失败后才尝试这个地址。
+
+## 稳定版验收
+
+覆盖 Windows 10 和 11、实际跨机结果交换、至少两人和多人配置、安装更新与回退、镜像离线和错误下载。调查公开反馈中的启动失败、数据损坏和错误归因。整理新的验证记录后再决定发布 v0.1.0。

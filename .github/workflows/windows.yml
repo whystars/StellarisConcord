@@ -19,14 +19,14 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.301'
-      - name: Restore both runtime configurations with locked dependencies
+      - name: Restore framework-dependent Windows build with locked dependencies
         shell: pwsh
         run: |
           dotnet new globaljson --sdk-version 10.0.301 --roll-forward disable
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet restore --locked-mode
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          dotnet restore Desktop -p:SelfContained=true --locked-mode
+          dotnet restore Desktop --locked-mode
       - name: Build and test Windows packages
         shell: pwsh
         run: |

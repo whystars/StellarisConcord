@@ -37,6 +37,8 @@ public record Prefs
     public string Library { get; set; } = "";
     public string Theme { get; set; } = "跟随系统";
     public bool Blessings { get; set; } = true;
+    public string UpdateSource { get; set; } = "Automatic";
+    public string MirrorUrl { get; set; } = "";
 }
 public partial class Main : Window
 {
@@ -78,16 +80,8 @@ public partial class Main : Window
         SnapsToDevicePixels = true;
         Language = System.Windows.Markup.XmlLanguage.GetLanguage("zh-CN");
         TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
-        WindowStyle = WindowStyle.None;
+        WindowStyle = WindowStyle.SingleBorderWindow;
         Icon = Asset("icon");
-        WindowChrome.SetWindowChrome(this, new WindowChrome
-        {
-            CaptionHeight = 51,
-            ResizeBorderThickness = new Thickness(6),
-            GlassFrameThickness = new Thickness(0),
-            UseAeroCaptionButtons = false,
-            CornerRadius = new CornerRadius(0)
-        });
         Content = shell; body.Content = content;
         portable = !File.Exists(Path.Combine(AppContext.BaseDirectory, "installed.mode"));
         folder = portable ? Environment.GetEnvironmentVariable("CONCORD_PORTABLE_DATA") ?? Path.Combine(AppContext.BaseDirectory, "Data") :
@@ -116,11 +110,12 @@ public partial class Main : Window
             await Smoke();
 #else
             await Refresh();
+            _ = CheckForUpdatesLaterAsync();
 #endif
         };
         Activated += (_, _) => { if (IsLoaded && prefs.Theme == "跟随系统" && SystemLight() != day) { Theme(); Draw(); } };
         SizeChanged += (_, e) => { if (IsLoaded && (e.PreviousSize.Height < 745 != ActualHeight < 745 || e.PreviousSize.Width < 1030 != ActualWidth < 1030)) Draw(); };
-        StateChanged += (_, _) => { shell.Margin = new Thickness(WindowState == WindowState.Maximized ? 7 : 0); if (IsLoaded) Draw(); };
+        StateChanged += (_, _) => { if (IsLoaded) Draw(); };
         Closing += (_, _) => cancellation?.Cancel();
     }
     string SettingsPath => Path.Combine(folder, "settings.json");
@@ -209,7 +204,7 @@ public partial class Main : Window
             ToolTip = tip
         };
         if (label != "") b.MinHeight = 32;
-        b.Click += (_, _) => click(); WindowChrome.SetIsHitTestVisibleInChrome(b, true);
+        b.Click += (_, _) => click();
         System.Windows.Automation.AutomationProperties.SetName(b, tip ?? label);
         return b;
     }
@@ -242,13 +237,11 @@ public partial class Main : Window
         brand.Children.Add(T("群星同调院", 18, fg, true));
         brand.Children.Add(T("Mod 联机校验", 11, muted));
         var logo = new Image { Source = Asset(day ? "logo-day" : "logo-night"), Width = 38, Height = 38, Cursor = Cursors.Hand, ToolTip = "关于群星同调院" };
-        WindowChrome.SetIsHitTestVisibleInChrome(logo, true); logo.MouseLeftButtonUp += (_, _) => About();
+        logo.MouseLeftButtonUp += (_, _) => About();
         var tabs = Row(logo, brand, Tab("本机校验", !multi, () => Switch(false), IconName.Monitor), Tab("多人对比", multi, () => Switch(true), IconName.Players));
         var tools = Row(B(compact ? "" : "历史记录", ShowHistory, "plain", IconName.History, "历史记录"),
             B("", () => { prefs.Theme = day ? "夜间" : "日间"; SavePrefs(); Theme(); Draw(); }, "plain", day ? IconName.Sun : IconName.Moon, "切换昼夜"),
-            B("", Settings, "plain", IconName.Settings, "设置"), B("", () => WindowState = WindowState.Minimized, "plain", IconName.Minimize, "最小化"),
-            B("", () => WindowState = WindowState.Maximized == WindowState ? WindowState.Normal : WindowState.Maximized, "plain", WindowState == WindowState.Maximized ? IconName.Restore : IconName.Maximize, "最大化或还原"),
-            B("", Close, "plain", IconName.Close, "关闭"));
+            B("", Settings, "plain", IconName.Settings, "设置"));
         var top = Box(Sides(tabs, tools), day ? panel : ColorOf("0E1825"));
         top.Padding = new Thickness(compact ? 16 : 28, 0, 6, 0); top.Height = compact ? 49 : 64; top.BorderBrush = line; top.BorderThickness = new Thickness(0, 0, 0, 1);
         DockTo(shell, top, Dock.Top);

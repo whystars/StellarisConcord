@@ -5,7 +5,7 @@
 #ifdef INSTALLER
 101 RCDATA "../artifacts/installer/StellarisConcord-Setup-x64.exe"
 #else
-101 RCDATA "../artifacts/full/StellarisConcord.exe"
+101 RCDATA "../artifacts/app/StellarisConcord.exe"
 #endif
 1 VERSIONINFO
 FILEVERSION CONCORD_NUMBERS
@@ -20,7 +20,7 @@ BEGIN
 #ifdef INSTALLER
    VALUE "FileDescription", "群星同调院 · 安装程序"
 #else
-   VALUE "FileDescription", "群星同调院 · 便携完整版"
+   VALUE "FileDescription", "群星同调院 · 便携启动器"
 #endif
    VALUE "ProductName", "Stellaris Concord"
    VALUE "ProductVersion", CONCORD_VERSION

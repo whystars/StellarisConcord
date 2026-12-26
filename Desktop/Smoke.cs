@@ -45,6 +45,8 @@ public partial class Main
 
     async Task Smoke()
     {
+        if (WindowStyle != WindowStyle.SingleBorderWindow || ResizeMode != ResizeMode.CanResize)
+            throw new Exception("Native Windows frame is required");
         var stdout=new List<string>();
         void Shot(string name, double scale=1)
         {
