@@ -3,7 +3,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Version>0.1.0-beta.2</Version>
+    <Version>0.1.0-beta.3</Version>
     <PathMap>$(MSBuildThisFileDirectory)=/_/</PathMap>
     <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
     <Deterministic>true</Deterministic>

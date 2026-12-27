@@ -77,7 +77,9 @@ public partial class Main
     void Settings()
     {
         string? theme = null, library = null; bool fun = prefs.Blessings, checkUpdates = false;
-        var updateSource = Enum.TryParse<UpdateSourceChoice>(prefs.UpdateSource, out var savedSource) ? savedSource : UpdateSourceChoice.Automatic;
+        var updateSource = prefs.UpdateSource == "Mirror" ? UpdateSourceChoice.CustomMirror :
+            Enum.TryParse<UpdateSourceChoice>(prefs.UpdateSource, out var savedSource) && Enum.IsDefined(savedSource)
+                ? savedSource : UpdateSourceChoice.Automatic;
         string mirrorUrl = prefs.MirrorUrl;
         Dialog("同调院设置", (w, p) =>
         {
@@ -101,16 +103,34 @@ public partial class Main
             }), B("恢复自动识别", () => path.Text = "", "plain"));
             controls.Margin = new Thickness(0, 9, 0, 12); controls.IsEnabled = !busy; p.Children.Add(controls);
             p.Children.Add(Para("应用更新", accent));
-            var updateModes = new ComboBox { MinWidth = 185, Height = 36, Margin = new Thickness(0, 0, 0, 8), Background = panel, Foreground = fg };
+            var updateModes = new ComboBox { MinWidth = 235, Height = 36, Margin = new Thickness(0, 0, 0, 8), Background = panel, Foreground = fg };
             foreach (var mode in Enum.GetValues<UpdateSourceChoice>())
-                updateModes.Items.Add(new ComboBoxItem { Content = mode switch { UpdateSourceChoice.Automatic => "自动选择 GitHub / 镜像", UpdateSourceChoice.GitHub => "只用 GitHub", _ => "只用镜像" }, Tag = mode });
+                updateModes.Items.Add(new ComboBoxItem { Content = mode switch
+                {
+                    UpdateSourceChoice.Automatic => "自动选择（推荐）",
+                    UpdateSourceChoice.GitHub => "只用 GitHub",
+                    UpdateSourceChoice.GhProxy => "只用 gh-proxy.com",
+                    UpdateSourceChoice.GhProxyNet => "只用 ghproxy.net",
+                    _ => "自定义镜像"
+                }, Tag = mode });
             updateModes.SelectedIndex = (int)updateSource;
-            updateModes.SelectionChanged += (_, _) => { if (updateModes.SelectedItem is ComboBoxItem item && item.Tag is UpdateSourceChoice mode) updateSource = mode; };
             p.Children.Add(updateModes);
-            var mirror = Input(mirrorUrl); mirror.MaxLength = 512; mirror.ToolTip = "镜像根地址，如 https://mirror.example/concord";
+            var mirror = Input(mirrorUrl); mirror.MaxLength = 512; mirror.ToolTip = "自定义镜像根地址，必须使用 HTTPS";
+            mirror.Visibility = updateSource == UpdateSourceChoice.CustomMirror ? Visibility.Visible : Visibility.Collapsed;
+            var mirrorHint = Para("自定义镜像需提供 latest/update.json、latest/update.sig 和版本目录中的发布文件。", muted);
+            mirrorHint.Visibility = mirror.Visibility;
+            updateModes.SelectionChanged += (_, _) =>
+            {
+                if (updateModes.SelectedItem is ComboBoxItem item && item.Tag is UpdateSourceChoice mode)
+                {
+                    updateSource = mode;
+                    mirror.Visibility = mirrorHint.Visibility = mode == UpdateSourceChoice.CustomMirror ? Visibility.Visible : Visibility.Collapsed;
+                }
+            };
             p.Children.Add(mirror);
-            p.Children.Add(Para("镜像目录需提供 latest/update.json、latest/update.sig 和版本目录中的发布文件。签名验证由应用完成。", muted));
-            p.Children.Add(B("立即检查更新", () => { library = path.Text; fun = bless.IsChecked == true; mirrorUrl = mirror.Text.Trim(); checkUpdates = true; w.Close(); }, "plain", IconName.Download));
+            p.Children.Add(mirrorHint);
+            p.Children.Add(Para("自动模式会并行检查 GitHub 和两条国内线路。清单签名通过后才会提示更新，下载包还会校验 SHA-256。", muted));
+            p.Children.Add(B("检查更新", () => { library = path.Text; fun = bless.IsChecked == true; mirrorUrl = mirror.Text.Trim(); checkUpdates = true; w.Close(); }, "plain", IconName.Download));
             p.Children.Add(Para((portable ? "便携数据" : "用户数据") + "　" + folder, muted));
             if (readOnly) p.Children.Add(Para("目录不可写。请把便携版移动到可写文件夹。", amber));
             var ok = B("保存设置", () => { library = path.Text; fun = bless.IsChecked == true; mirrorUrl = mirror.Text.Trim(); w.Close(); }, "primary");

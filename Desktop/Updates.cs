@@ -26,7 +26,7 @@ public partial class Main
                 if (manual) Dialog("检查更新", (w, p) =>
                 {
                     p.Children.Add(T("已是最新版本", 18, fg, true));
-                    p.Children.Add(Para($"当前版本 v{ProductVersion}。已通过签名验证。"));
+                    p.Children.Add(Para($"当前版本 v{ProductVersion}。{offer.RouteSummary}。"));
                     p.Children.Add(B("关闭", w.Close, "primary"));
                 }, 430);
                 return;
@@ -35,7 +35,7 @@ public partial class Main
             {
                 p.Children.Add(T($"v{offer.Release.Version}", 20, accent, true));
                 p.Children.Add(Para(offer.Release.Notes));
-                p.Children.Add(Para($"来源　{offer.SourceName}　·　发布包已验证 ECDSA 签名", muted));
+                p.Children.Add(Para($"来源　{offer.SourceName}　·　{offer.RouteSummary}　·　ECDSA 签名有效", muted));
                 var asset = portable ? offer.Release.Portable : offer.Release.Installer;
                 p.Children.Add(Para($"下载　{asset.Size / 1024d / 1024d:N1} MiB　·　SHA-256 校验后才会应用", muted));
                 var controls = Row(
@@ -53,7 +53,7 @@ public partial class Main
                 p.Children.Add(Para(e.Message, amber));
                 p.Children.Add(B("关闭", w.Close, "primary"));
             }, 470);
-            else Tell("自动检查更新失败，可在设置中手动重试");
+            else Tell("自动检查更新失败 · 打开设置并点「检查更新」查看线路诊断");
         }
     }
 
@@ -66,7 +66,7 @@ public partial class Main
             Directory.CreateDirectory(updates);
             var stage = Path.Combine(updates, asset.Name);
             Tell("正在下载并校验更新…");
-            await new ReleaseUpdates().DownloadVerifiedAsync(offer.Package, asset, stage);
+            await new ReleaseUpdates().DownloadVerifiedAsync(offer, asset, stage);
             if (portable)
             {
                 string launcher = Environment.GetEnvironmentVariable("CONCORD_LAUNCHER_PATH") ?? "";

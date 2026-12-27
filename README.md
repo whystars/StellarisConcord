@@ -2,22 +2,22 @@
 <h1 align="center">群星同调院 · Stellaris Concord</h1>
 <p align="center">群星联机校验码不同？逐人对比 Mod 版本、创意工坊安装批次和加载顺序。</p>
 <p align="center">
-  <a href="https://github.com/whystars/StellarisConcord/releases/tag/v0.1.0-beta.2"><img src="https://img.shields.io/badge/preview-v0.1.0--beta.2-00796b" alt="v0.1.0-beta.2"></a>
+  <a href="https://github.com/whystars/StellarisConcord/releases/tag/v0.1.0-beta.3"><img src="https://img.shields.io/badge/preview-v0.1.0--beta.3-00796b" alt="v0.1.0-beta.3"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0669ad" alt="Windows 10 / 11 x64">
   <a href="https://dotnet.microsoft.com/download/dotnet/10.0"><img src="https://img.shields.io/badge/.NET_Desktop_Runtime-10_x64-512bd4" alt=".NET Desktop Runtime 10 x64"></a>
   <a href="https://github.com/whystars/StellarisConcord/actions/workflows/windows.yml"><img src="https://github.com/whystars/StellarisConcord/actions/workflows/windows.yml/badge.svg?branch=main" alt="Windows build"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-3e5766" alt="GPL-3.0-only"></a>
 </p>
-<p align="center"><a href="https://github.com/whystars/StellarisConcord/releases/download/v0.1.0-beta.2/StellarisConcord-Portable-x64.exe"><strong>下载便携版</strong></a> · <a href="https://github.com/whystars/StellarisConcord/releases/tag/v0.1.0-beta.2">预览说明与全部下载</a> · <a href="https://github.com/whystars/StellarisConcord/issues/new/choose">反馈问题</a> · <a href="README.en.md">English</a></p>
+<p align="center"><a href="https://github.com/whystars/StellarisConcord/releases/download/v0.1.0-beta.3/StellarisConcord-Portable-x64.exe"><strong>下载便携版</strong></a> · <a href="https://github.com/whystars/StellarisConcord/releases/tag/v0.1.0-beta.3">预览说明与全部下载</a> · <a href="https://github.com/whystars/StellarisConcord/issues/new/choose">反馈问题</a> · <a href="README.en.md">English</a></p>
 
 **运行环境**　目标为 Windows 10 / 11 x64、Steam 版《群星》与官方 Paradox 启动器。需要用户自行安装 [.NET 10 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/10.0)。界面为简体中文，内置中文字体。本预览在 Windows 11 x64 本机测试。Windows 10 尚未实测。微软当前 .NET 10 支持表对 Windows 10 限于 LTSC 与 Enterprise 版本，Windows 10 Home / Pro 兼容性未确认。详见[微软支持列表](https://learn.microsoft.com/en-us/dotnet/core/install/windows#supported-versions)。
 
-| 下载 v0.1.0-beta.2 | 用途 |
+| 下载 v0.1.0-beta.3 | 用途 |
 |---|---|
-| **[便携版](https://github.com/whystars/StellarisConcord/releases/download/v0.1.0-beta.2/StellarisConcord-Portable-x64.exe)** | 单 EXE。缺少运行时会询问是否打开微软下载页 |
-| [安装版](https://github.com/whystars/StellarisConcord/releases/download/v0.1.0-beta.2/StellarisConcord-Setup-x64.exe) | 安装到当前用户目录，检查运行时 |
-| [完整源码](https://github.com/whystars/StellarisConcord/releases/download/v0.1.0-beta.2/StellarisConcord-0.1.0-beta.2-source.zip) | GPL-3.0-only 对应源码与构建脚本 |
-| [SHA-256 清单](https://github.com/whystars/StellarisConcord/releases/download/v0.1.0-beta.2/SHA256SUMS.txt) | 校验上面三个文件 |
+| **[便携版](https://github.com/whystars/StellarisConcord/releases/download/v0.1.0-beta.3/StellarisConcord-Portable-x64.exe)** | 单 EXE。缺少运行时会询问是否打开微软下载页 |
+| [安装版](https://github.com/whystars/StellarisConcord/releases/download/v0.1.0-beta.3/StellarisConcord-Setup-x64.exe) | 安装到当前用户目录，检查运行时 |
+| [完整源码](https://github.com/whystars/StellarisConcord/releases/download/v0.1.0-beta.3/StellarisConcord-0.1.0-beta.3-source.zip) | GPL-3.0-only 对应源码与构建脚本 |
+| [SHA-256 清单](https://github.com/whystars/StellarisConcord/releases/download/v0.1.0-beta.3/SHA256SUMS.txt) | 校验上面三个文件 |
 
 程序文件目前没有 Authenticode 代码签名。自动更新会验证 ECDSA 签名清单和下载文件的 SHA-256。
 
@@ -41,11 +41,11 @@
 
 ## 更新
 
-启动后后台检查更新。设置中可立即检查，并选择「自动」「只用 GitHub」或「只用镜像」。自动模式先检查 GitHub，失败后尝试已设置的镜像。
+启动后后台自动检查更新。默认并行检查 GitHub 和 `gh-proxy.com`、`ghproxy.net` 两条线路，采用通过 ECDSA 签名验证且版本最新的清单。下载时也会按线路重试，只有文件 SHA-256 正确才应用。设置中可立即检查、固定某条线路或填写自定义 HTTPS 镜像。检查失败时会显示线路和 HTTP 错误，方便排查。
 
-镜像根目录提供 latest/update.json、latest/update.sig 和 <版本标签>/<文件名> 下的程序。应用使用固定 ECDSA 公钥验证更新清单，再验证下载文件的 SHA-256。用户确认后才下载并应用，个人数据保留在原处。
+更新清单位于项目 `main` 分支的 `updates/latest/update.json` 与 `update.sig`。GitHub 路线读取 raw 文件，国内线路代理相同清单与 release 下载。自定义镜像根目录提供 latest/update.json、latest/update.sig 和 <版本标签>/<文件名> 下的程序。用户确认后才下载并应用，个人数据保留在原处。
 
-beta.1 没有更新器，需手动安装 beta.2 一次。手动更新源同样要求有效签名。
+beta.1 和 beta.2 的更新器仍使用 GitHub API。用户需手动安装 beta.3 一次，后续版本再由新更新器自动发现。
 
 ## 怎样理解结果
 

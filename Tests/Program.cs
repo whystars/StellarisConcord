@@ -111,68 +111,82 @@ using (var signer = ECDsa.Create(ECCurve.CreateFromFriendlyName("nistP256")))
         new("StellarisConcord-Portable-x64.exe", 3, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")), "download asset hash verified");
 
     var packageBytes = Encoding.UTF8.GetBytes("signed package sample");
+    var badPackageBytes = Encoding.UTF8.GetBytes("altered package sample");
     var packageHash = Convert.ToHexStringLower(SHA256.HashData(packageBytes));
-    var updateJson = JsonSerializer.SerializeToUtf8Bytes(new
+    byte[] CreateFeed(string version) => JsonSerializer.SerializeToUtf8Bytes(new
     {
         schema = 1,
-        version = "0.1.0-beta.2",
-        tag = "v0.1.0-beta.2",
+        version,
+        tag = "v" + version,
         notes = "Preview",
         portable = new { name = "StellarisConcord-Portable-x64.exe", size = packageBytes.Length, sha256 = packageHash },
         installer = new { name = "StellarisConcord-Setup-x64.exe", size = packageBytes.Length, sha256 = packageHash }
     });
-    var updateSignature = signer.SignData(updateJson, HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
-    var signatureText = Encoding.ASCII.GetBytes(Convert.ToBase64String(updateSignature));
-    var api = new Uri("https://unit.test/releases");
-    var packageUri = new Uri("https://unit.test/portable.exe");
-    var assetsJson = JsonSerializer.SerializeToUtf8Bytes(new[]
-    {
-        new { draft = false, tag_name = "v0.1.0-beta.2", assets = new[]
-        {
-            new { name = "update.json", browser_download_url = "https://unit.test/update.json" },
-            new { name = "update.sig", browser_download_url = "https://unit.test/update.sig" },
-            new { name = "StellarisConcord-Portable-x64.exe", browser_download_url = packageUri.ToString() },
-            new { name = "StellarisConcord-Setup-x64.exe", browser_download_url = "https://unit.test/setup.exe" }
-        }}
-    });
+    byte[] Sign(byte[] data) => Encoding.ASCII.GetBytes(Convert.ToBase64String(
+        signer.SignData(data, HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation)));
+    var latestFeed = CreateFeed("0.1.0-beta.3");
+    var olderFeed = CreateFeed("0.1.0-beta.2");
+    var latestSignature = Sign(latestFeed);
+    var olderSignature = Sign(olderFeed);
+    var githubRoute = new UpdateRoute("GitHub", new("https://unit.test/github/update.json"),
+        new("https://unit.test/github/update.sig"), new("https://unit.test/github/download/"));
+    var proxyRoute = new UpdateRoute("gh-proxy.com", new("https://unit.test/proxy/update.json"),
+        new("https://unit.test/proxy/update.sig"), new("https://unit.test/proxy/download/"));
+    var limitedRoute = new UpdateRoute("ghproxy.net", new("https://unit.test/limited/update.json"),
+        new("https://unit.test/limited/update.sig"), new("https://unit.test/limited/download/"));
+    var routes = new[] { githubRoute, proxyRoute, limitedRoute };
     using var updateClient = new HttpClient(new TestHandler(uri => uri.AbsoluteUri switch
     {
-        "https://unit.test/releases" => assetsJson,
-        "https://unit.test/update.json" => updateJson,
-        "https://unit.test/update.sig" => signatureText,
-        "https://unit.test/portable.exe" => packageBytes,
-        "https://unit.test/setup.exe" => packageBytes,
-        "https://unit.test/mirror/latest/update.json" => updateJson,
-        "https://unit.test/mirror/latest/update.sig" => signatureText,
-        "https://unit.test/mirror/v0.1.0-beta.2/StellarisConcord-Portable-x64.exe" => packageBytes,
+        "https://unit.test/github/update.json" => latestFeed,
+        "https://unit.test/github/update.sig" => latestSignature,
+        "https://unit.test/proxy/update.json" => olderFeed,
+        "https://unit.test/proxy/update.sig" => olderSignature,
+        "https://unit.test/limited/update.json" => throw new HttpResponseException(System.Net.HttpStatusCode.Forbidden),
+        "https://unit.test/custom/latest/update.json" => latestFeed,
+        "https://unit.test/custom/latest/update.sig" => latestSignature,
+        "https://unit.test/github/download/v0.1.0-beta.3/StellarisConcord-Portable-x64.exe" => badPackageBytes,
+        "https://unit.test/proxy/download/v0.1.0-beta.3/StellarisConcord-Portable-x64.exe" => packageBytes,
+        "https://unit.test/limited/download/v0.1.0-beta.3/StellarisConcord-Portable-x64.exe" => packageBytes,
+        "https://unit.test/custom/v0.1.0-beta.3/StellarisConcord-Portable-x64.exe" => packageBytes,
         _ => throw new HttpRequestException("synthetic offline route")
     }));
-    var updates = new ReleaseUpdates(updateClient, api, publicKey);
-    var githubOffer = await updates.CheckAsync(UpdateSourceChoice.GitHub, "", false);
-    Check(githubOffer.SourceName == "GitHub" && githubOffer.Release.Version == "0.1.0-beta.2" && githubOffer.Package == packageUri,
-        "GitHub release manifest and signature verified");
-    var mirrorOffer = await updates.CheckAsync(UpdateSourceChoice.Mirror, "https://unit.test/mirror", false);
-    Check(mirrorOffer.SourceName == "镜像" && mirrorOffer.Package.AbsolutePath.Contains("v0.1.0-beta.2"), "mirror resolves signed release package");
-    var fallbackOffer = await new ReleaseUpdates(new HttpClient(new TestHandler(uri => uri.AbsoluteUri switch
+    var updates = new ReleaseUpdates(updateClient, publicKey, routes);
+    var automaticOffer = await updates.CheckAsync(UpdateSourceChoice.Automatic, "", false);
+    Check(automaticOffer.Release.Version == "0.1.0-beta.3" && automaticOffer.SourceName == "GitHub",
+        "automatic update selects newest valid signed feed");
+    Check(automaticOffer.RouteSummary.Contains("ghproxy.net") && automaticOffer.RouteSummary.Contains("403") && automaticOffer.Packages.Count == 3,
+        "all built-in routes are checked and HTTP failures are reported");
+    var proxyOnly = await updates.CheckAsync(UpdateSourceChoice.GhProxy, "", false);
+    Check(proxyOnly.SourceName == "gh-proxy.com" && proxyOnly.Release.Version == "0.1.0-beta.2" && proxyOnly.Packages.Count == 1,
+        "manual mirror choice uses only the selected provider");
+    var customOffer = await updates.CheckAsync(UpdateSourceChoice.CustomMirror, "https://unit.test/custom", false);
+    Check(customOffer.SourceName == "自定义镜像" && customOffer.Release.Version == "0.1.0-beta.3",
+        "custom HTTPS mirror remains available");
+    try
     {
-        "https://unit.test/releases" => throw new HttpRequestException("offline"),
-        "https://unit.test/mirror/latest/update.json" => updateJson,
-        "https://unit.test/mirror/latest/update.sig" => signatureText,
-        "https://unit.test/mirror/v0.1.0-beta.2/StellarisConcord-Portable-x64.exe" => packageBytes,
-        _ => throw new HttpRequestException("missing")
-    })), api, publicKey).CheckAsync(UpdateSourceChoice.Automatic, "https://unit.test/mirror", false);
-    Check(fallbackOffer.SourceName == "镜像", "automatic source falls back to configured mirror");
+        await updates.CheckAsync(UpdateSourceChoice.CustomMirror, "http://unit.test/custom", false);
+        Check(false, "insecure custom update mirror rejected");
+    }
+    catch (InvalidDataException) { Check(true, "insecure custom update mirror rejected"); }
     var downloadFolder = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, "update-" + Guid.NewGuid()));
     try
     {
-        var downloaded = await updates.DownloadVerifiedAsync(packageUri, githubOffer.Release.Portable,
+        var downloaded = await updates.DownloadVerifiedAsync(automaticOffer, automaticOffer.Release.Portable,
             Path.Combine(downloadFolder.FullName, "package.exe"));
-        Check(File.ReadAllBytes(downloaded).SequenceEqual(packageBytes), "update package downloaded after SHA-256 verification");
-        using var badClient = new HttpClient(new TestHandler(_ => Encoding.UTF8.GetBytes("tampered")));
+        Check(File.ReadAllBytes(downloaded).SequenceEqual(packageBytes), "download falls back after a package hash mismatch");
+        using var badClient = new HttpClient(new TestHandler(uri => uri.AbsoluteUri switch
+        {
+            "https://unit.test/github/update.json" => latestFeed,
+            "https://unit.test/github/update.sig" => latestSignature,
+            "https://unit.test/github/download/v0.1.0-beta.3/StellarisConcord-Portable-x64.exe" => badPackageBytes,
+            _ => throw new HttpRequestException("missing")
+        }));
+        var singleRouteUpdates = new ReleaseUpdates(badClient, publicKey, [githubRoute]);
+        var singleOffer = await singleRouteUpdates.CheckAsync(UpdateSourceChoice.Automatic, "", false);
         try
         {
-            await new ReleaseUpdates(badClient, api, publicKey).DownloadVerifiedAsync(packageUri,
-                githubOffer.Release.Portable, Path.Combine(downloadFolder.FullName, "bad.exe"));
+            await singleRouteUpdates.DownloadVerifiedAsync(singleOffer, singleOffer.Release.Portable,
+                Path.Combine(downloadFolder.FullName, "bad.exe"));
             Check(false, "tampered update package rejected");
         }
         catch (InvalidDataException) { Check(!File.Exists(Path.Combine(downloadFolder.FullName, "bad.exe")), "tampered update package rejected"); }
@@ -195,7 +209,17 @@ sealed class TestHandler(Func<Uri, byte[]> response) : HttpMessageHandler
 {
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        var bytes = response(request.RequestUri ?? throw new InvalidOperationException("Missing request URI."));
-        return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) });
+        try
+        {
+            var bytes = response(request.RequestUri ?? throw new InvalidOperationException("Missing request URI."));
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) });
+        }
+        catch (HttpResponseException error)
+        { return Task.FromResult(new HttpResponseMessage(error.Status) { Content = new StringContent("synthetic failure") }); }
     }
+}
+
+sealed class HttpResponseException(System.Net.HttpStatusCode status) : Exception
+{
+    public System.Net.HttpStatusCode Status { get; } = status;
 }
