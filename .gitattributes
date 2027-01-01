@@ -6,3 +6,5 @@
 *.otf binary
 *.png binary
 *.ico binary
+updates/**/update.json -text
+updates/**/update.sig -text

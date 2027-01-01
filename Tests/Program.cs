@@ -1,8 +1,42 @@
 // SPDX-License-Identifier: GPL-3.0-only
-using Concord;
+using SMT;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+
+if (args is ["--package", var version, var fileName, ..] && args.Length is 3 or 4)
+{
+    PackageChecks.Verify(version, fileName, args.Length == 4 ? args[3] : null);
+    return;
+}
+
+if (args is ["--verify-release", var expectedVersion, var destination, var routeName])
+{
+    var source = Enum.Parse<UpdateSourceChoice>(routeName);
+    if (!Enum.IsDefined(source) || source == UpdateSourceChoice.CustomMirror) throw new ArgumentException("Expected a built-in route.");
+    if (Directory.Exists(destination)) throw new IOException("Choose a fresh output folder.");
+    Directory.CreateDirectory(destination);
+    var updater = new ReleaseUpdates();
+    foreach (bool installed in new[] { false, true })
+    {
+        var offer = await updater.CheckAsync(source, "", installed);
+        if (offer.Release.Version != expectedVersion) throw new InvalidDataException("Unexpected signed version " + offer.Release.Version);
+        var asset = installed ? offer.Release.Installer : offer.Release.Portable;
+        string target = Path.Combine(destination, asset.Name);
+        await updater.DownloadVerifiedAsync(offer, asset, target);
+        Console.WriteLine($"PASS {source} signed v{expectedVersion} {asset.Name} {asset.Size} bytes {asset.Sha256}");
+    }
+    return;
+}
+
+if (args is ["--probe-updates"])
+{
+    var report = await new ReleaseUpdates().ProbeAsync(UpdateSourceChoice.Automatic, "", false);
+    foreach (var line in report.Results)
+        Console.WriteLine($"{line.Route.Name} {line.State} {line.Message} {line.Milliseconds}ms");
+    Console.WriteLine(report.Message);
+    return;
+}
 
 int checks = 0;
 void Check(bool ok, string label)
@@ -12,6 +46,9 @@ void Check(bool ok, string label)
     checks++;
 }
 
+EvidenceChecks.Run(Check);
+ProfileChecks.Run(Check);
+HistoryChecks.Run(Check);
 var old = new Mod("100", "A") { Version = "1", Batch = "9821491441000024493", Updated = 100 };
 var newer = old with { Batch = "1111777777333333170", Updated = 200 };
 var b = new Mod("200", "B") { Batch = "22" };
@@ -41,11 +78,31 @@ if (args.Contains("--local"))
     Check(!shared.Contains(@":\") && !shared.Contains("SteamLibrary") && !shared.Contains("subscribedby"), "no paths or accounts");
     Console.WriteLine($"Exchange: {Exchange.Encode(local.Data).Length} characters");
 }
+var storage = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, "smt-storage-" + Guid.NewGuid()));
+try
+{
+    var app = storage.CreateSubdirectory("测试 Portable").FullName;
+    var profile = storage.CreateSubdirectory("Local").FullName;
+    var data = Path.Combine(app, "Data", "SMT");
+    var oldData = Path.Combine(app, "Data");
+    Directory.CreateDirectory(oldData);
+    File.WriteAllText(Path.Combine(oldData, "settings.json"), "untouched");
+    Check(AppStorage.Resolve(app, profile, null) == (true, data), "plain desktop output isolates portable data");
+    var nested = Path.Combine(data, "App", "0.2.0-beta.0");
+    Directory.CreateDirectory(nested);
+    Check(AppStorage.Resolve(nested, profile, data) == (true, data), "native launcher shares version-independent data");
+    Check(AppStorage.Resolve(app, profile, oldData) == (true, data), "ignore unrelated portable environment variable");
+    File.WriteAllText(Path.Combine(app, "installed.mode"), "SMT installed edition");
+    Check(AppStorage.Resolve(app, profile, data) == (false, Path.Combine(profile, "SMT")), "installed app always uses local application data");
+    Check(File.ReadAllText(Path.Combine(oldData, "settings.json")) == "untouched", "legacy settings remain untouched");
+}
+finally { storage.Delete(true); }
+
 var roster = new Roster();
 Check(roster.Add(party[1]) == Admission.Added && roster.Add(party[1]) == Admission.Duplicate
     && roster.Add(resolved) == Admission.Confirm && roster.Add(resolved, true) == Admission.Replaced
     && roster.Add(party[1]) == Admission.Older && roster.Items.Count == 1, "one current record per player");
-var temp = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, "concord-" + Guid.NewGuid()));
+var temp = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, "smt-" + Guid.NewGuid()));
 try
 {
     var store = new History(temp.FullName);
@@ -55,7 +112,7 @@ try
     Check(store.List().Count == 2, "history retains changes");
 }
 finally { temp.Delete(true); }
-var demo = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, "concord-" + Guid.NewGuid()));
+var demo = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, "smt-" + Guid.NewGuid()));
 try
 {
     var sub = demo.CreateSubdirectory("mod");
@@ -80,11 +137,24 @@ if (args.Contains("--measure"))
     Console.WriteLine($"Quick {sw.ElapsedMilliseconds}ms");
     Check(scan.Directories.Values.All(p => Directory.GetParent(p)?.Name == "281990"), "limited to Workshop folders");
     var cacheFolder = Path.Combine(AppContext.BaseDirectory, "bench");
+    var env = EnvironmentFingerprint.Measure(Path.Combine(scan.Library, "steamapps", "common", "Stellaris"),
+        scan.Data.Build, scan.Data.Mods.Select(m => scan.Directories[m.Id]).ToArray());
+    var report = env.AttachTo(scan.Data);
+    var sent = Exchange.Encode(report);
+    Check(Exchange.Decode(sent).Mods.Select(m => m.Effective).SequenceEqual(report.Mods.Select(m => m.Effective)),
+        "real mod evidence preserved in exchange");
+    Console.WriteLine($"Full report {Encoding.UTF8.GetByteCount(Exchange.FileText(report))} bytes, clipboard {sent.Length} characters");
+    Snapshot? previous = null;
     foreach (bool full in new[] { true, false })
     {
         sw.Restart();
-        var result = Fingerprint.Run(scan, cacheFolder, null, full, null, default).Data;
+        var result = Fingerprint.Run(scan with { Data = report }, cacheFolder, null, full, null, default).Data;
         Console.WriteLine($"{(full ? "Full" : "Warm")} {sw.ElapsedMilliseconds}ms {result.Mods.Sum(m => m.Files)} files {result.Mods.Sum(m => m.Bytes)} bytes {result.Mods.Sum(m => m.Reused)} reused {result.Mods.Count(m => m.Hash == "")} incomplete");
+        Check(result.Mods.All(m => m.Hash.Length == 64), "complete file coverage");
+        if (previous != null)
+            Check(previous.Mods.Select(m => m.Hash).SequenceEqual(result.Mods.Select(m => m.Hash)) &&
+                result.Mods.All(m => m.Files == m.Reused), "all cached files match forced scan");
+        previous = result;
     }
     var hundred = Enumerable.Range(0, 10).Select(i => Player($"Player{i}", Enumerable.Range(1, 100).Select(k => old with { Id = k.ToString() }).ToArray())).ToArray();
     sw.Restart();
@@ -95,20 +165,41 @@ var pub = WorkshopUpdate.Parse("""{"response":{"publishedfiledetails":[{"result"
 Check(pub.Count == 1 && pub["100"] == 600, "online lookup ignores unrelated game; leaves offline records intact");
 bool Reject(string raw) { try { Exchange.Decode(raw); return false; } catch { return true; } }
 Check(Reject("""{"Format":"unsupported","Items":[]}"""), "unrecognized exchange schema rejected");
+var token = EnvironmentToken.Encode("1", new string('A', 64));
+var measured = party[0] with { EnvironmentToken = token };
+var encoded = Exchange.Encode(measured);
+Check(encoded.StartsWith("SMT1:") && Exchange.Decode(encoded).EnvironmentToken == token &&
+    Exchange.Decode(Exchange.FileText(measured)).EnvironmentToken == token, "SMT token preserved via clipboard and file");
+Check(Reject(Exchange.FileText(measured with { Format = "StellarisConcord/1" })) &&
+    Reject("SC1:" + encoded[5..]), "legacy files and clipboard rejected");
+Check(Reject(Exchange.FileText(measured with { Build = "2" })) &&
+    Reject(Exchange.FileText(measured with { CompleteList = false })) &&
+    Reject(Exchange.FileText(measured with { OrderKnown = false })), "invalid environment scope refused");
+Check(Reject(Exchange.FileText(measured with { EnvironmentToken = "2.1." + new string('A', 64) })) &&
+    Reject(Exchange.FileText(measured with { EnvironmentToken = token[..^1] })), "old and partial fingerprints refused");
+var newerMeasured = Player("B", newer, b, c) with { EnvironmentToken = token };
+var batchOnly = Comparison.Run([measured, newerMeasured]).Single();
+Check(batchOnly.Actions.Length == 0 && batchOnly.Detail.Contains("环境指纹一致"),
+    "matching fingerprints retain batch evidence without recommending a reinstall");
+Check(Comparison.Run([measured, newerMeasured with { EnvironmentToken = null }]).Single().Actions.Length == 1,
+    "unmeasured environment does not suppress update advice");
+Check(EnvironmentToken.Summarize([measured, newerMeasured with { Build = "2" }]).Match == null &&
+    EnvironmentToken.Summarize([measured, newerMeasured with { EnvironmentToken = token[..^1] + "F" }]).Match == false,
+    "different builds are inconclusive and matching short prefixes are not enough");
 using (var signer = ECDsa.Create(ECCurve.CreateFromFriendlyName("nistP256")))
 {
     var publicKey = signer.ExportSubjectPublicKeyInfoPem();
-    byte[] payload = Encoding.UTF8.GetBytes("""{"schema":1,"version":"0.1.0-beta.2","tag":"v0.1.0-beta.2","notes":"Preview","portable":{"name":"StellarisConcord-Portable-x64.exe","size":1234,"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"installer":{"name":"StellarisConcord-Setup-x64.exe","size":5678,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}}""");
+    byte[] payload = Encoding.UTF8.GetBytes("""{"schema":1,"version":"0.2.0-beta.2","tag":"v0.2.0-beta.2","notes":"Preview","portable":{"name":"SMT-Portable-x64.exe","size":1234,"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"installer":{"name":"SMT-Setup-x64.exe","size":5678,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}}""");
     byte[] signature = signer.SignData(payload, HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
     var verified = UpdateManifest.Verify(payload, signature, publicKey);
-    Check(verified?.Version == "0.1.0-beta.2" && verified.Portable.Size == 1234, "signed update manifest accepted");
+    Check(verified?.Version == "0.2.0-beta.2" && verified.Portable.Size == 1234, "signed update manifest accepted");
     payload[15] ^= 1;
     Check(UpdateManifest.Verify(payload, signature, publicKey) == null, "tampered update manifest rejected");
-    Check(UpdateManifest.IsNewer("0.1.0-beta.2", "0.1.0-beta.1"), "newer preview found");
-    Check(UpdateManifest.IsNewer("0.1.0", "0.1.0-beta.2"), "stable release supersedes preview");
-    Check(!UpdateManifest.IsNewer("0.1.0-beta.1", "0.1.0-beta.2"), "older preview rejected");
+    Check(UpdateManifest.IsNewer("0.2.0-beta.2", "0.2.0-beta.1"), "newer preview found");
+    Check(UpdateManifest.IsNewer("0.2.0", "0.2.0-beta.2"), "stable release supersedes preview");
+    Check(!UpdateManifest.IsNewer("0.2.0-beta.1", "0.2.0-beta.2"), "older preview rejected");
     Check(UpdateManifest.VerifyAsset(Encoding.ASCII.GetBytes("abc"),
-        new("StellarisConcord-Portable-x64.exe", 3, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")), "download asset hash verified");
+        new("SMT-Portable-x64.exe", 3, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")), "download asset hash verified");
 
     var packageBytes = Encoding.UTF8.GetBytes("signed package sample");
     var badPackageBytes = Encoding.UTF8.GetBytes("altered package sample");
@@ -119,13 +210,13 @@ using (var signer = ECDsa.Create(ECCurve.CreateFromFriendlyName("nistP256")))
         version,
         tag = "v" + version,
         notes = "Preview",
-        portable = new { name = "StellarisConcord-Portable-x64.exe", size = packageBytes.Length, sha256 = packageHash },
-        installer = new { name = "StellarisConcord-Setup-x64.exe", size = packageBytes.Length, sha256 = packageHash }
+        portable = new { name = "SMT-Portable-x64.exe", size = packageBytes.Length, sha256 = packageHash },
+        installer = new { name = "SMT-Setup-x64.exe", size = packageBytes.Length, sha256 = packageHash }
     });
     byte[] Sign(byte[] data) => Encoding.ASCII.GetBytes(Convert.ToBase64String(
         signer.SignData(data, HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation)));
-    var latestFeed = CreateFeed("0.1.0-beta.3");
-    var olderFeed = CreateFeed("0.1.0-beta.2");
+    var latestFeed = CreateFeed("0.2.0-beta.3");
+    var olderFeed = CreateFeed("0.2.0-beta.2");
     var latestSignature = Sign(latestFeed);
     var olderSignature = Sign(olderFeed);
     var githubRoute = new UpdateRoute("GitHub", new("https://unit.test/github/update.json"),
@@ -144,23 +235,23 @@ using (var signer = ECDsa.Create(ECCurve.CreateFromFriendlyName("nistP256")))
         "https://unit.test/limited/update.json" => throw new HttpResponseException(System.Net.HttpStatusCode.Forbidden),
         "https://unit.test/custom/latest/update.json" => latestFeed,
         "https://unit.test/custom/latest/update.sig" => latestSignature,
-        "https://unit.test/github/download/v0.1.0-beta.3/StellarisConcord-Portable-x64.exe" => badPackageBytes,
-        "https://unit.test/proxy/download/v0.1.0-beta.3/StellarisConcord-Portable-x64.exe" => packageBytes,
-        "https://unit.test/limited/download/v0.1.0-beta.3/StellarisConcord-Portable-x64.exe" => packageBytes,
-        "https://unit.test/custom/v0.1.0-beta.3/StellarisConcord-Portable-x64.exe" => packageBytes,
+        "https://unit.test/github/download/v0.2.0-beta.3/SMT-Portable-x64.exe" => badPackageBytes,
+        "https://unit.test/proxy/download/v0.2.0-beta.3/SMT-Portable-x64.exe" => packageBytes,
+        "https://unit.test/limited/download/v0.2.0-beta.3/SMT-Portable-x64.exe" => packageBytes,
+        "https://unit.test/custom/v0.2.0-beta.3/SMT-Portable-x64.exe" => packageBytes,
         _ => throw new HttpRequestException("synthetic offline route")
     }));
     var updates = new ReleaseUpdates(updateClient, publicKey, routes);
     var automaticOffer = await updates.CheckAsync(UpdateSourceChoice.Automatic, "", false);
-    Check(automaticOffer.Release.Version == "0.1.0-beta.3" && automaticOffer.SourceName == "GitHub",
+    Check(automaticOffer.Release.Version == "0.2.0-beta.3" && automaticOffer.SourceName == "GitHub",
         "automatic update selects newest valid signed feed");
     Check(automaticOffer.RouteSummary.Contains("ghproxy.net") && automaticOffer.RouteSummary.Contains("403") && automaticOffer.Packages.Count == 3,
         "all built-in routes are checked and HTTP failures are reported");
     var proxyOnly = await updates.CheckAsync(UpdateSourceChoice.GhProxy, "", false);
-    Check(proxyOnly.SourceName == "gh-proxy.com" && proxyOnly.Release.Version == "0.1.0-beta.2" && proxyOnly.Packages.Count == 1,
+    Check(proxyOnly.SourceName == "gh-proxy.com" && proxyOnly.Release.Version == "0.2.0-beta.2" && proxyOnly.Packages.Count == 1,
         "manual mirror choice uses only the selected provider");
     var customOffer = await updates.CheckAsync(UpdateSourceChoice.CustomMirror, "https://unit.test/custom", false);
-    Check(customOffer.SourceName == "自定义镜像" && customOffer.Release.Version == "0.1.0-beta.3",
+    Check(customOffer.SourceName == "自定义镜像" && customOffer.Release.Version == "0.2.0-beta.3",
         "custom HTTPS mirror remains available");
     try
     {
@@ -168,17 +259,83 @@ using (var signer = ECDsa.Create(ECCurve.CreateFromFriendlyName("nistP256")))
         Check(false, "insecure custom update mirror rejected");
     }
     catch (InvalidDataException) { Check(true, "insecure custom update mirror rejected"); }
+    Check(UpdateManifest.IsNewer("0.2.0-beta.1", "0.2.0-beta.0.2"), "development build upgrades to public preview");
+    var installedOffer = await updates.CheckAsync(UpdateSourceChoice.GitHub, "", true);
+    Check(installedOffer.Packages.Single().AbsolutePath.EndsWith("/SMT-Setup-x64.exe"), "installer uses setup only");
+    using var noManifest = new HttpClient(new TestHandler(_ => throw new HttpResponseException(System.Net.HttpStatusCode.NotFound)));
+    var absent = await new ReleaseUpdates(noManifest, publicKey, routes).ProbeAsync(UpdateSourceChoice.Automatic,"",false);
+    Check(absent.Offer == null && absent.Results.Length == 3 && absent.Results.All(r => r.State == RouteState.Missing),
+        "missing SMT manifests are distinct from a successful current version check");
+    using var failures = new HttpClient(new TestHandler(uri => uri.AbsolutePath switch
+    {
+        "/github/update.json" => latestFeed,
+        "/github/update.sig" => throw new HttpResponseException(System.Net.HttpStatusCode.NotFound),
+        "/proxy/update.json" => latestFeed,
+        "/proxy/update.sig" => olderSignature,
+        _ => throw new TaskCanceledException("timeout")
+    }));
+    var invalid = await new ReleaseUpdates(failures, publicKey, routes).ProbeAsync(UpdateSourceChoice.Automatic,"",false);
+    Check(invalid.Offer == null && invalid.Results.All(r => r.State == RouteState.Error)
+        && invalid.Results.Select(r => r.Message).Distinct().Count() == 3, "absent signature, invalid signature and timeout identified separately");
+    var conflicting = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(latestFeed).Replace("Preview","Different"));
+    using var inconsistent = new HttpClient(new TestHandler(uri => uri.AbsolutePath switch
+    {
+        "/github/update.json" => latestFeed, "/github/update.sig" => latestSignature,
+        "/proxy/update.json" => conflicting, "/proxy/update.sig" => Sign(conflicting),
+        _ => throw new HttpRequestException()
+    }));
+    var conflict = await new ReleaseUpdates(inconsistent, publicKey, routes).ProbeAsync(UpdateSourceChoice.Automatic,"",false);
+    Check(conflict.Offer == null && conflict.Results.Count(r => r.State == RouteState.Verified) == 2 &&
+        conflict.Message.Contains("冲突"), "different signed contents for the latest version stop the update");
+    using var delayed = new HttpClient(new DelayedFeed(latestFeed, latestSignature));
+    var fastest = await new ReleaseUpdates(delayed, publicKey, routes).ProbeAsync(UpdateSourceChoice.Automatic,"",false);
+    Check(fastest.Offer?.SourceName == proxyRoute.Name && fastest.Offer.Packages[0].AbsolutePath.StartsWith("/proxy/"),
+        "fastest verified equal-version source goes first");
+    using var stopProbe = new CancellationTokenSource();
+    var probing = new ReleaseUpdates(delayed, publicKey, routes).ProbeAsync(UpdateSourceChoice.Automatic,"",false,stopProbe.Token);
+    stopProbe.Cancel();
+    try { await probing; Check(false,"cancelled probe"); }
+    catch (OperationCanceledException) { Check(true,"cancelled probe is not reported as network failure"); }
+    Check(!ReleaseUpdates.TryCustomMirror("https://a:b@example.org", out _) &&
+        !ReleaseUpdates.TryCustomMirror("https://example.org/?v=1", out _) &&
+        !ReleaseUpdates.TryCustomMirror("https://example.org/#x", out _), "mirror rejects credentials, queries and fragments");
     var downloadFolder = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, "update-" + Guid.NewGuid()));
     try
     {
         var downloaded = await updates.DownloadVerifiedAsync(automaticOffer, automaticOffer.Release.Portable,
             Path.Combine(downloadFolder.FullName, "package.exe"));
         Check(File.ReadAllBytes(downloaded).SequenceEqual(packageBytes), "download falls back after a package hash mismatch");
+        var unchanged = new byte[]{1,2,3};
+        File.WriteAllBytes(downloaded, unchanged);
+        var events = new List<Transfer>();
+        using var stopTransfer = new CancellationTokenSource();
+        var callback = new InlineProgress(t =>
+        {
+            events.Add(t);
+            if (t.Received > 0) stopTransfer.Cancel();
+        });
+        try
+        {
+            await updates.DownloadVerifiedAsync(customOffer, customOffer.Release.Portable, downloaded, stopTransfer.Token, callback);
+            Check(false,"cancelled download");
+        }
+        catch (OperationCanceledException)
+        {
+            Check(events.Count >= 2 && events.Last().Received > 0 && File.ReadAllBytes(downloaded).SequenceEqual(unchanged)
+                && !downloadFolder.EnumerateFiles("*.download").Any(), "cancel after receiving bytes preserves target and removes partial file");
+        }
+        events.Clear();
+        using var brokenStream = new HttpClient(new InterruptedTransfer(packageBytes));
+        await new ReleaseUpdates(brokenStream, publicKey, routes).DownloadVerifiedAsync(automaticOffer,
+            automaticOffer.Release.Portable, downloaded, progress: new InlineProgress(events.Add));
+        Check(events.Count(t => t.Received == 0) == 2 && events.Last().Attempt == 2 && events.Last().Received == packageBytes.Length
+            && File.ReadAllBytes(downloaded).SequenceEqual(packageBytes) && !downloadFolder.EnumerateFiles("*.download").Any(),
+            "interrupted stream retries on next route and reports verified file size");
         using var badClient = new HttpClient(new TestHandler(uri => uri.AbsoluteUri switch
         {
             "https://unit.test/github/update.json" => latestFeed,
             "https://unit.test/github/update.sig" => latestSignature,
-            "https://unit.test/github/download/v0.1.0-beta.3/StellarisConcord-Portable-x64.exe" => badPackageBytes,
+            "https://unit.test/github/download/v0.2.0-beta.3/SMT-Portable-x64.exe" => badPackageBytes,
             _ => throw new HttpRequestException("missing")
         }));
         var singleRouteUpdates = new ReleaseUpdates(badClient, publicKey, [githubRoute]);
@@ -202,7 +359,7 @@ Check(Comparison.Run([Player("A", newer), Player("B", old), Player("C", old with
 Check(Comparison.Run([Player("A", b with { Warning = "missing" }), Player("B", b with { Warning = "missing" })]).Single().Actions.Length == 2, "shared missing descriptor is not clean");
 Check(Comparison.Run([Player("A", old), Player("B", old with { Name = "new label" })]).Count == 0, "display name only");
 Check(Comparison.Run([Player("A", old), Player("B", old) with { Build = "2" }]).Single().Id == "@game", "game builds");
-Check(Reject("""{"Format":"StellarisConcord/1","Player":"X","Playset":"demo","Build":"1","Mods":[]}"""), "new snapshot must include time and scope");
+Check(Reject("""{"Format":"SMT/1","Player":"X","Playset":"demo","Build":"1","Mods":[]}"""), "new snapshot must include time and scope");
 Console.WriteLine($"{checks} checks passed");
 
 sealed class TestHandler(Func<Uri, byte[]> response) : HttpMessageHandler

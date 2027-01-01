@@ -6,11 +6,24 @@ using System.Text.RegularExpressions;
 using Microsoft.Data.Sqlite;
 using Microsoft.Win32;
 
-namespace Concord;
+namespace SMT;
 
 public record Scan(Snapshot Data, Dictionary<string, string> Directories, string Library, string Steam, string ConflictText = "")
 {
     public bool Conflict => ConflictText != "";
+
+    public void RequireSameInputs(Scan other)
+    {
+        static (string, string, string, string, string, long, string) Identity(Mod m) =>
+            (m.Id, m.Name, m.Version, m.Supports, m.Batch, m.Updated, m.Warning);
+        if (Conflict || other.Conflict || Data.Build != other.Data.Build || Data.Source != other.Data.Source ||
+            Data.Playset != other.Data.Playset || Data.Warning != other.Data.Warning ||
+            !string.Equals(Library, other.Library, StringComparison.OrdinalIgnoreCase) ||
+            !Data.Mods.Select(Identity).SequenceEqual(other.Data.Mods.Select(Identity)) ||
+            Data.Mods.Any(m => !Directories.TryGetValue(m.Id, out var a) ||
+                !other.Directories.TryGetValue(m.Id, out var b) || !string.Equals(a, b, StringComparison.OrdinalIgnoreCase)))
+            throw new IOException("校验期间环境有变化，请重新校验。");
+    }
 }
 public class AmbiguousLibrary(string[] paths) : Exception("检测到多个群星游戏库，请选择对应目录")
 {

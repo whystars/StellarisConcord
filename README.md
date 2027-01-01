@@ -1,88 +1,119 @@
-<p align="center"><img src="Desktop/Assets/icon.png" width="84" height="84" alt="群星同调院"></p>
-<h1 align="center">群星同调院 · Stellaris Concord</h1>
-<p align="center">群星联机校验码不同？逐人对比 Mod 版本、创意工坊安装批次和加载顺序。</p>
+<p align="center"><img src="Desktop/Assets/icon.png" width="84" height="84" alt="SMT"></p>
+<h1 align="center">SMT · 群星联机工具箱</h1>
+<p align="center">Stellaris Multiplayer Toolkit</p>
 <p align="center">
-  <a href="https://github.com/whystars/StellarisConcord/releases/tag/v0.1.0-beta.3"><img src="https://img.shields.io/badge/preview-v0.1.0--beta.3-00796b" alt="v0.1.0-beta.3"></a>
+  <img src="https://img.shields.io/badge/build-0.2.0--beta.1-24697b" alt="0.2.0-beta.1">
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0669ad" alt="Windows 10 / 11 x64">
   <a href="https://dotnet.microsoft.com/download/dotnet/10.0"><img src="https://img.shields.io/badge/.NET_Desktop_Runtime-10_x64-512bd4" alt=".NET Desktop Runtime 10 x64"></a>
-  <a href="https://github.com/whystars/StellarisConcord/actions/workflows/windows.yml"><img src="https://github.com/whystars/StellarisConcord/actions/workflows/windows.yml/badge.svg?branch=main" alt="Windows build"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-3e5766" alt="GPL-3.0-only"></a>
 </p>
-<p align="center"><a href="https://github.com/whystars/StellarisConcord/releases/download/v0.1.0-beta.3/StellarisConcord-Portable-x64.exe"><strong>下载便携版</strong></a> · <a href="https://github.com/whystars/StellarisConcord/releases/tag/v0.1.0-beta.3">预览说明与全部下载</a> · <a href="https://github.com/whystars/StellarisConcord/issues/new/choose">反馈问题</a> · <a href="README.en.md">English</a></p>
+<p align="center"><a href="README.en.md">English</a> · <a href="VALIDATION.md">验证记录</a> · <a href="DEVELOPMENT_PLAN.md">开发计划</a> · <a href="https://github.com/whystars/StellarisMultiplayerToolkit/issues/new/choose">反馈</a></p>
 
-**运行环境**　目标为 Windows 10 / 11 x64、Steam 版《群星》与官方 Paradox 启动器。需要用户自行安装 [.NET 10 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/10.0)。界面为简体中文，内置中文字体。本预览在 Windows 11 x64 本机测试。Windows 10 尚未实测。微软当前 .NET 10 支持表对 Windows 10 限于 LTSC 与 Enterprise 版本，Windows 10 Home / Pro 兼容性未确认。详见[微软支持列表](https://learn.microsoft.com/en-us/dotnet/core/install/windows#supported-versions)。
+在启动《群星》前与队友比对环境指纹。指纹不同时，逐人核对 Mod 版本、Steam 安装批次和加载顺序，找到需要复查的项目。房主和普通玩家可以使用同一套流程。
 
-| 下载 v0.1.0-beta.3 | 用途 |
+**[v0.2.0-beta.1 公开预览版](https://github.com/whystars/StellarisMultiplayerToolkit/releases/tag/v0.2.0-beta.1)**　[下载便携版](https://github.com/whystars/StellarisMultiplayerToolkit/releases/download/v0.2.0-beta.1/SMT-Portable-x64.exe) · [下载安装版](https://github.com/whystars/StellarisMultiplayerToolkit/releases/download/v0.2.0-beta.1/SMT-Setup-x64.exe) · [校验值](https://github.com/whystars/StellarisMultiplayerToolkit/releases/download/v0.2.0-beta.1/SHA256SUMS.txt) · [完整源码](https://github.com/whystars/StellarisMultiplayerToolkit/releases/download/v0.2.0-beta.1/SMT-0.2.0-beta.1-source.zip)
+
+请全队使用同一版本重新校验。首次使用可参考[预览版试用流程](docs/PREVIEW.md)。更新清单由维护者签名，两个 EXE 均未使用 Windows Authenticode 签名。
+
+## 运行环境
+
+目标平台为 Windows 10 / 11 x64、Steam 版《群星》和官方 Paradox 启动器。需要单独安装 [.NET 10 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/10.0)。界面为简体中文，内嵌中文字体。Windows 10 实机兼容性待验证。
+
+| 程序 | 用法 | 数据位置 |
+|---|---|---|
+| `SMT-Portable-x64.exe` | 放在可写目录，双击运行。分享程序时只发这个 EXE | EXE 旁的 `Data\SMT` |
+| `SMT-Setup-x64.exe` | 安装到当前用户，从开始菜单启动 | `%LOCALAPPDATA%\SMT` |
+
+## 和队友核对
+
+1. 打开「本机校验」。工具会核对启动器播放集和实际加载清单。两者冲突时可选择一份生成报告，解决冲突后再计算环境指纹。
+2. 点「复制指纹」，把完整内容发给队友。对方按 Ctrl+V 即可核对。首页只显示前 16 位，工具会核对算法标识、Steam Build 和完整指纹。
+3. 有差异或缺少证据时，点「分享报告」。复制 `SMT1:` 开头的文本，或发送 `.smt` 文件。进入「多人对比」，加入本机并粘贴或拖入其他玩家的报告。
+4. 点开差异项，核对每个人的版本、安装批次和时间。按玩家复制处理清单。通过 Steam 手动处理后按 F5 复查，再导入该玩家的新报告。
+
+![本机校验，模拟数据](docs/images/local.png)
+
+![多人对比，模拟数据](docs/images/comparison.png)
+
+### 优先看哪些差异
+
+| 对比结果 | 建议 |
 |---|---|
-| **[便携版](https://github.com/whystars/StellarisConcord/releases/download/v0.1.0-beta.3/StellarisConcord-Portable-x64.exe)** | 单 EXE。缺少运行时会询问是否打开微软下载页 |
-| [安装版](https://github.com/whystars/StellarisConcord/releases/download/v0.1.0-beta.3/StellarisConcord-Setup-x64.exe) | 安装到当前用户目录，检查运行时 |
-| [完整源码](https://github.com/whystars/StellarisConcord/releases/download/v0.1.0-beta.3/StellarisConcord-0.1.0-beta.3-source.zip) | GPL-3.0-only 对应源码与构建脚本 |
-| [SHA-256 清单](https://github.com/whystars/StellarisConcord/releases/download/v0.1.0-beta.3/SHA256SUMS.txt) | 校验上面三个文件 |
+| 游戏 Build、校验清单或本体内容不同 | 先核对游戏版本、测试分支及 Steam 文件完整性 |
+| 生效内容不同 | 同一路径下的文件内容不同。即使版本和安装批次相同，也可定位到相关 Mod。点开查看各组玩家、文件数量和摘要 |
+| 生效范围不同 | 先核对文件增删和加载顺序。其他 Mod 可能覆盖了这个 Mod 的一部分文件 |
+| 安装批次不同，生效内容一致 | 仍保留每人的版本和更新时间，优先复查其他差异 |
 
-程序文件目前没有 Authenticode 代码签名。自动更新会验证 ECDSA 签名清单和下载文件的 SHA-256。
+![同版本同批次的内容差异，模拟数据](docs/images/same-batch.png)
 
-## 同一个版本，为什么还进不去？
+环境指纹每次重读清单内生效的文件。深度校验则覆盖整个 Mod，允许复用本机缓存。两种结果用途不同。报告只附带数量和摘要，文件路径与内容留在本机。大列表建议分享 `.smt` 文件，避免群聊截断。
 
-四位玩家看到的 Mod 版本都是 4.6.2。展开「安装批次不同」可看到一人的 Steam 安装记录较早。
+多数配置只作为推测。安装批次号不能直接比较大小，房主也可能尚未更新。要核对某个 Mod 的完整文件，可勾选后使用「深度校验」。怀疑缓存漏掉改动时勾选「强制完整复核」。
 
-![多人对比示例。四位玩家版本相同，其中一人的安装批次和日期不同](docs/images/comparison.png)
+环境指纹采用游戏校验清单与同路径覆盖规则，仍需真实跨机验证。进房以游戏结果为准。实验依据和限制见[配对验证](research/ChecksumLab/README.md)。
 
-[日间主题的本机校验页](docs/images/local.png) · 两张截图均使用虚构数据。
+## 快速查找 Mod
 
-## 第一次使用
+点环境指纹右上角的箭头收起大图，保留指纹、复制和核对按钮。工具会记住这项选择。搜索后，表头勾选框仅影响筛选结果。「深度校验」括号中的数量包括暂时隐藏的已选项。
 
-1. 安装 [.NET 10 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/10.0)。玩家不需要 .NET SDK。
-2. 启动便携版或安装版。便携版数据存于 EXE 旁的 Data 文件夹。
-3. 设置昵称，导出 .concord 文件或复制以 SC1: 开头的校验数据发给队友。
-4. 在「多人对比」中加入本机并拖入队友文件，或粘贴数据。
-5. 展开差异查看版本、更新时间和安装批次。玩家自行处理 Steam 下载或订阅，再重新校验。
-
-只分享校验文件或复制的数据。不要发送 Data 文件夹、启动器数据库或 Steam 日志。
-
-## 更新
-
-启动后后台自动检查更新。默认并行检查 GitHub 和 `gh-proxy.com`、`ghproxy.net` 两条线路，采用通过 ECDSA 签名验证且版本最新的清单。下载时也会按线路重试，只有文件 SHA-256 正确才应用。设置中可立即检查、固定某条线路或填写自定义 HTTPS 镜像。检查失败时会显示线路和 HTTP 错误，方便排查。
-
-更新清单位于项目 `main` 分支的 `updates/latest/update.json` 与 `update.sig`。GitHub 路线读取 raw 文件，国内线路代理相同清单与 release 下载。自定义镜像根目录提供 latest/update.json、latest/update.sig 和 <版本标签>/<文件名> 下的程序。用户确认后才下载并应用，个人数据保留在原处。
-
-beta.1 和 beta.2 的更新器仍使用 GitHub API。用户需手动安装 beta.3 一次，后续版本再由新更新器自动发现。
-
-## 怎样理解结果
-
-- 「多数推测」用于启用状态和共同项顺序。房主也可能落后。
-- 安装批次号不能用来排序。时间证据不足时只列出分组。
-- 快查不扫描全部 Mod 内容。仍无法进房时，双方对相同 Mod 做深度校验。
-- 快查、深度校验与游戏内校验码是不同证据，最终以游戏内结果为准。
-- 默认离线。只有确认后才向 Steam 查询启用项 ID。工具不改订阅、加载顺序或游戏文件。
-
-## 显示与反馈
-
-程序内置 [Noto Sans SC](Desktop/Fonts/NOTICE.txt)，按 [SIL OFL 1.1](Desktop/Fonts/OFL.txt) 分发。生僻字符仍可能依赖系统字体。
-
-遇到缺字、截断或窗口问题，请用[桌面反馈模板](https://github.com/whystars/StellarisConcord/issues/new?template=desktop.md)。误判请用[联机反馈模板](https://github.com/whystars/StellarisConcord/issues/new?template=comparison.md)，说明匿名玩家的版本、时间、批次和复查结果。不要上传完整校验数据或原始日志。
-
-## 构建与检查
-
-| 开发依赖 | 用途 |
+| 快捷键 | 操作 |
 |---|---|
-| .NET 10 SDK（测试版本 10.0.301） | 编译 WPF 应用与测试 |
-| Visual Studio 2022 C++ x64 工具、Windows SDK | 构建原生启动器 |
-| Inno Setup 6（测试版本 6.7.3） | 安装包 |
+| Ctrl + 1 / Ctrl + 2 | 切换本机和多人页面 |
+| Ctrl + F / Esc | 搜索 Mod 名称或创意工坊 ID，清空搜索。多人对比时会切到完整列表 |
+| ↓ / ↑ | 从搜索框按 ↓ 进入本机列表，随后上下移动 |
+| 空格 / Enter | 勾选当前 Mod 或打开详情 |
+| Page Up / Page Down / Home / End | 翻页或跳到首尾 |
+| F5 | 重新校验本机 |
 
-在项目根目录运行：
+![模拟长列表，收起指纹区](docs/images/long-list.png)
+
+## 上次能进房，今天变了什么
+
+进房成功后，可在「校验历史」找到对应记录，点「标记联机成功」。下次打开历史，点顶部的「与本机对比」，能看到新增或停用的 Mod、相对顺序、版本、安装批次、更新时间和生效文件的变化。没有成功标记也能排查，在任意一条记录上点「选作对照」，再选另一条「对比两次」。
+
+![按时间对比两次校验，模拟数据](docs/images/history-changes.png)
+
+工具只记录运行过的校验。重复快查会更新最近检查时间，保留已标记的快照和以前的深度校验证据。筛选条件按最近检查时间计算。清理未标记记录会覆盖所有时间范围，确认前请检查数量。
+
+## 联机昵称
+
+先退出群星和 Paradox 启动器。打开「联机昵称」，输入新名字或填入报告昵称。点「备份并修改」核对新旧值，确认后工具会备份当前 `settings.txt`，只替换顶层 `name` 字段。要撤销，在备份列表选择「恢复此昵称」，其他游戏设置保留当前值。账号或启动器可能覆盖昵称，请在大厅确认。
+
+![联机昵称与恢复，模拟数据](docs/images/nickname.png)
+
+## 本机数据
+
+- 报告昵称只用于分享。`NameBackups` 保存每次修改前的完整设置文件，请勿公开分享。
+- 设置、历史、缓存、昵称备份留在本机。报告含昵称、播放集、Mod 列表和校验信息，建议仅在联机小组内分享。反馈问题前请遮住个人信息。
+- 校验可离线进行。可选创意工坊查询会向 Steam 发送工坊 ID。工具不会自动改订阅或清理旧数据。
+
+## 软件更新
+
+默认在启动 8 秒后检查一次，之后每 6 小时检查一次。可在侧栏「软件更新」关闭自动检查。检查更新只请求发布清单和签名，不上传玩家报告。
+
+- 自动模式同时访问 GitHub、gh-proxy.com 和 ghproxy.net。选择通过签名验证的最新版本，同版本优先用响应快的线路。也可以固定其中一条线路，或填写[自定义 HTTPS 镜像](docs/RELEASE_PLAN.md#线路约定)。
+- 侧栏显示「发现新版本」时，点开查看变更和包大小。选择「下载并重启」后会下载对应的安装版或便携版。下载期间可取消，自动模式下下载失败会换线。
+- 「未找到发布清单」表示线路没有返回清单。可切换到自动模式后重试。连接超时、缺少签名、校验失败会单独列出。只有通过签名、大小和 SHA-256 校验的更新包才会启动。
+
+![软件更新，模拟发布与线路状态](docs/images/updates.png)
+
+## 构建与测试
+
+Windows 下安装 .NET 10 SDK 和 PowerShell 7。完整打包还需 Visual Studio C++ x64 构建工具、Windows SDK、Inno Setup 6。仓库已包含图像和字体。
 
 ```powershell
-dotnet restore --locked-mode
-dotnet build StellarisConcord.slnx -c Release
-dotnet run --project Tests -c Release
+dotnet restore SMT.slnx --locked-mode
+dotnet build SMT.slnx -c Release --no-restore
+dotnet run --project Tests -c Release --no-build
+dotnet run --project research/ChecksumLab -c Release --no-build -- --self-test
 .\packaging\check-ui.ps1
-.\packaging\build.ps1 -Iscc "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+.\packaging\check-desktop.ps1
+.\Tests\update-handoff.ps1
+.\packaging\build.ps1
 ```
 
-构建结果位于 `artifacts/releases/<版本号>`。使用 `-SkipInstaller` 可跳过安装版。界面测试使用合成数据。`--local` 测试会读取当前 Steam 环境。
+包输出到 `artifacts\releases\<版本>`。仅生成便携版可加 `-SkipInstaller`。如需重绘图像，用安装了 Pillow、NumPy、SciPy 的 Python 运行 `python tools/artwork/art.py`。详见[打包流程](docs/RELEASE_PLAN.md)。
 
-## 文档与许可
+## 许可
 
-[验证记录](VALIDATION.md) · [开发计划](DEVELOPMENT_PLAN.md) · [发布流程](docs/RELEASE_PLAN.md) · [预览说明](docs/PREVIEW.md) · [GPL-3.0-only](LICENSE) · [第三方声明](THIRD-PARTY-NOTICES.txt)
-
-> 愿万千机魂，共应一声。
+独立玩家工具，采用 [GPL-3.0-only](LICENSE)。参见[第三方声明](THIRD-PARTY-NOTICES.txt)和[字体许可](Desktop/Fonts/OFL.txt)。

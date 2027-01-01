@@ -1,4 +1,4 @@
-Stellaris Concord / 群星同调院
+Stellaris Multiplayer Toolkit / 群星联机工具箱
 GPL-3.0-only. This application is an independent fan-made utility.
 
 Noto Sans SC Regular 2.004, unmodified

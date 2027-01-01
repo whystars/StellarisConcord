@@ -4,14 +4,14 @@ using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
 
-namespace Concord;
+namespace SMT;
 
 public partial class Main
 {
     async Task Refresh()
     {
         if (busy) return;
-        busy = true; Tell("正在读取启动器和 Steam 安装清单…"); Draw();
+        ClearEnvironment(); local = null; busy = true; Tell("正在读取启动器和 Steam 安装清单…"); Draw();
         try
         {
             var next = await Task.Run(() => Scanner.Read(Nick, prefs.Library, source, export));
@@ -24,7 +24,23 @@ public partial class Main
             }
             chosen.RemoveWhere(id => !next.Directories.ContainsKey(id));
             local = next;
-            await Record("快查完成    ·    " + next.Data.Time.LocalDateTime.ToString("HH:mm:ss"));
+            using var task = new CancellationTokenSource();
+            cancellation = task;
+            Tell("正在计算环境指纹…");
+            Draw();
+            try
+            {
+                await CalculateEnvironment(next, task.Token);
+                task.Token.ThrowIfCancellationRequested();
+            }
+            finally { cancellation = null; }
+            await Record(environmentNote == "" ? "校验完成" : environmentNote);
+        }
+        catch (OperationCanceledException)
+        {
+            ClearEnvironment();
+            local = null;
+            Tell("已取消扫描，按 F5 重新校验。");
         }
         catch (AmbiguousLibrary e)
         {
@@ -37,7 +53,13 @@ public partial class Main
             if (pick != null) { prefs.Library = pick; SavePrefs(); _ = Dispatcher.InvokeAsync(async () => await Refresh()); }
         }
         catch (Exception ex) { local = null; source = ""; export = ""; Tell("检查未完成    ·    " + ex.Message); }
-        finally { busy = false; Draw(true); }
+        finally
+        {
+            busy = false;
+            // A player can keep searching or comparing while the scan completes.
+            Draw();
+            refreshOpenHistory?.Invoke();
+        }
     }
     async Task Record(string note)
     {
@@ -58,7 +80,7 @@ public partial class Main
         {
             p.Children.Add(Para("读取所选 Mod 的实际文件，计算 SHA-256 指纹。两边都完成校验后，才可比较内容。"));
             var fresh = new CheckBox { Content = "强制完整复核，绕过所有缓存", Foreground = fg, Margin = new Thickness(0, 12, 0, 12) };
-            p.Children.Add(fresh); p.Children.Add(Para("默认按大小和修改时间复用结果。若怀疑文件被替换且大小和时间未变，请强制复核。", muted));
+            p.Children.Add(fresh); p.Children.Add(Para("生效内容改变时会重新读取该 Mod。其他文件按大小和修改时间复用缓存。如怀疑文件被替换，请强制复核。", muted));
             void Go(bool selectedOnly) { start = true; force = fresh.IsChecked == true; ids = selectedOnly ? new(chosen) : null; w.Close(); }
             var row = Row(B($"全部 {local.Data.Mods.Length} 项", () => Go(false), chosen.Count == 0 ? "primary" : ""));
             if (chosen.Count > 0) row.Children.Add(B($"勾选的 {chosen.Count} 项", () => Go(true), "primary"));
@@ -74,20 +96,48 @@ public partial class Main
         Tell("正在检查文件…"); Draw();
         try
         {
-            var progress = new Progress<string>(s => { if (cancellation == cts) Tell(s); });
-            var result = await Task.Run(() => Fingerprint.Run(current, readOnly ? null : folder, ids, force, progress, cts.Token));
+            bool checkingFiles = true;
+            var progress = new Progress<string>(s =>
+            {
+                if (checkingFiles && cancellation == cts && !cts.IsCancellationRequested) Tell(s);
+            });
+            var library = prefs.Library;
+            var selection = current.Data.Source == "游戏清单" ? "load" : "launcher";
+            Scan ReadInputs() => Scanner.Read(current.Data.Player, library, selection, export);
+            var result = await Task.Run(() =>
+            {
+                var before = ReadInputs();
+                current.RequireSameInputs(before);
+                var checkedFiles = Fingerprint.Run(current, readOnly ? null : folder, ids, force, progress, cts.Token);
+                cts.Token.ThrowIfCancellationRequested();
+                before.RequireSameInputs(ReadInputs());
+                return checkedFiles;
+            }, cts.Token);
+            checkingFiles = false;
             cts.Token.ThrowIfCancellationRequested();
-            var check = await Task.Run(() => Scanner.Read(current.Data.Player, prefs.Library, current.Data.Source == "游戏清单" ? "load" : "launcher", export));
-            if (check.Data.Build != current.Data.Build || check.Data.Playset != current.Data.Playset ||
-                !check.Data.Mods.Select(m => (m.Id, m.Batch)).SequenceEqual(current.Data.Mods.Select(m => (m.Id, m.Batch))))
-                throw new IOException("扫描期间环境发生变化，请重新校验");
+            Tell("正在核对环境指纹…");
+            await CalculateEnvironment(result, cts.Token);
             cts.Token.ThrowIfCancellationRequested();
-            local = result; chosen.Clear();
+            if (environment == null) local = result;
+            else if (current.Data.EnvironmentToken != null && current.Data.EnvironmentToken != measured!.EnvironmentToken)
+                throw new IOException("生效文件已变化，请按 F5 刷新环境后再复核。");
+            chosen.Clear();
+            cancellation = null;
             await Record($"校验结束   ·   {Coverage(result.Data)}   ·   {result.Data.Mods.Sum(m => m.Bytes) / 1073741824.0:F2} GiB");
         }
-        catch (OperationCanceledException) { Tell("已取消，保留上次校验结果。"); }
-        catch (Exception ex) { Tell("本次扫描未完成 · " + ex.Message); }
-        finally { busy = false; cancellation = null; Draw(); }
+        catch (OperationCanceledException)
+        {
+            ClearEnvironment();
+            local = null;
+            Tell("已取消扫描，按 F5 重新校验。");
+        }
+        catch (Exception ex)
+        {
+            ClearEnvironment();
+            local = null;
+            Tell("本次扫描未完成 · " + ex.Message);
+        }
+        finally { busy = false; cancellation = null; Draw(); refreshOpenHistory?.Invoke(); }
     }
 
     void Copy(string text)
@@ -102,7 +152,7 @@ public partial class Main
         if (save)
         {
             var name = string.Concat(Nick.Where(c => !Path.GetInvalidFileNameChars().Contains(c)));
-            SaveText(Exchange.FileText(data), $"同调院-{name}-{DateTime.Now:yyyyMMdd-HHmm}.concord");
+            SaveText(Exchange.FileText(data), $"SMT-{name}-{DateTime.Now:yyyyMMdd-HHmm}.smt");
         }
         else
         {
@@ -113,9 +163,9 @@ public partial class Main
     }
     void SaveText(string text, string name)
     {
-        var d = new SaveFileDialog { FileName = name, Filter = name.EndsWith(".txt") ? "文本报告|*.txt" : "同调院校验数据|*.concord" };
+        var d = new SaveFileDialog { FileName = name, Filter = name.EndsWith(".txt") ? "文本报告|*.txt" : "联机校验数据|*.smt" };
         if (d.ShowDialog(this) != true) return;
-        try { File.WriteAllText(d.FileName, text); Tell(prefs.Blessings ? "文件已保存    ·    院方已加盖纯洁印。请交给房主，勿交给审判庭。" : "文件已保存"); }
+        try { File.WriteAllText(d.FileName, text); Tell("文件已保存"); }
         catch (Exception ex) { Tell("未保存 · " + ex.Message); }
     }
     async Task Paste()
@@ -127,11 +177,12 @@ public partial class Main
             var s = await Task.Run(() => Exchange.Decode(text));
             Join(s);
         }
+        catch (InvalidDataException e) { Tell(e.Message); }
         catch (Exception) { Tell("无法识别或数据不完整。请复制整份校验数据，或直接拖入文件。"); }
     }
     async void PickFiles()
     {
-        var d = new OpenFileDialog { Multiselect = true, Filter = "校验结果|*.concord;*.json|所有文件|*.*" };
+        var d = new OpenFileDialog { Multiselect = true, Filter = "SMT 联机报告|*.smt|所有文件|*.*" };
         if (d.ShowDialog(this) == true) await Import(d.FileNames);
     }
     async Task Import(string[] files)
@@ -146,12 +197,13 @@ public partial class Main
             }
             catch (Exception e) { errors.Add(Path.GetFileName(file) + "　" + e.Message); }
         }
-        multi = true; view = 0; selected = ""; Draw(true);
+        multi = true; query = ""; view = 0; selected = ""; Draw(true);
         Tell($"已加入 {count} 份，跳过 {files.Length - count - errors.Count} 份，失败 {errors.Count} 份");
         if (errors.Count > 0) Dialog("未导入的文件", (w, p) => p.Children.Add(Para(string.Join("\n", errors))));
     }
     bool Join(Snapshot s, bool draw = true)
     {
+        if (inExample) EndExample();
         bool mine = ReferenceEquals(s, local?.Data);
         var result = roster.Add(s);
         if (result == Admission.Confirm)
@@ -171,7 +223,7 @@ public partial class Main
         else if (result == Admission.Replaced && s.Player == lastLocalName) lastLocalName = "";
         if (draw)
         {
-            multi = true; view = 0; selected = "";
+            multi = true; query = ""; view = 0; selected = "";
             Tell(result == Admission.Duplicate ? "相同记录已在列表中" : $"已加入 {s.Player}    ·    {s.Time.LocalDateTime:g}");
             Draw(true);
         }

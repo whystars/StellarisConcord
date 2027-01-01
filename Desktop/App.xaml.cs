@@ -10,24 +10,34 @@ using System.Windows.Shell;
 using System.Text.Json;
 using Microsoft.Win32;
 
-namespace Concord;
+namespace SMT;
 
 public partial class App : Application
 {
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-#if CONCORD_SMOKE
-        DispatcherUnhandledException+=(_,a)=>{File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"failure.txt"),a.Exception.ToString());a.Handled=true;Shutdown(2);};
+#if SMT_SMOKE
+        DispatcherUnhandledException += (_, a) =>
+        {
+            File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "failure.txt"), a.Exception.ToString());
+            a.Handled = true;
+            Shutdown(2);
+        };
 #else
         DispatcherUnhandledException += (_, a) =>
         {
-            MessageBox.Show(a.Exception.Message, "群星同调院", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(a.Exception.Message, "群星联机工具箱", MessageBoxButton.OK, MessageBoxImage.Warning);
             a.Handled = true;
         };
 #endif
-        MainWindow = new Main();
+#if SMT_SMOKE
+        MainWindow = new Main(new ReleaseUpdates(new System.Net.Http.HttpClient(SMT.Main.SmokeFeed)));
+        MainWindow.Dispatcher.InvokeAsync(async () => await ((Main)MainWindow).Smoke());
+#else
+        MainWindow = new Main(new ReleaseUpdates());
         MainWindow.Show();
+#endif
     }
 }
 
@@ -35,8 +45,10 @@ public record Prefs
 {
     public string Player { get; set; } = "";
     public string Library { get; set; } = "";
-    public string Theme { get; set; } = "跟随系统";
+    public string Theme { get; set; } = "夜间";
     public bool Blessings { get; set; } = true;
+    public bool FoldFingerprint { get; set; }
+    public bool AutoUpdate { get; set; } = true;
     public string UpdateSource { get; set; } = "Automatic";
     public string MirrorUrl { get; set; } = "";
 }
@@ -58,10 +70,8 @@ public partial class Main : Window
     readonly HashSet<string> chosen = [];
     CancellationTokenSource? cancellation;
     readonly DockPanel shell = new();
-    readonly ScrollViewer body = new() { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-    readonly StackPanel content = new();
     TextBlock? status;
-    bool compact => ActualHeight < 745 || ActualWidth < 1030;
+    bool compact => HeightNow < 710 || WidthNow < 1100;
     static readonly Brush Clear = Brushes.Transparent;
     Brush bg = null!, panel = null!, line = null!, soft = null!, fg = null!, muted = null!, accent = null!, amber = null!, warm = null!, button = null!;
     static Brush ColorOf(string hex)
@@ -69,23 +79,33 @@ public partial class Main : Window
         var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#" + hex)); b.Freeze(); return b;
     }
     static bool SystemLight() => Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is not 0;
-    public Main()
+    public Main(ReleaseUpdates updates)
     {
-        Title = "群星同调院   ·   Mod 联机校验";
-        Width = Math.Min(1240, SystemParameters.WorkArea.Width);
-        Height = Math.Min(810, SystemParameters.WorkArea.Height);
-        MinWidth = Math.Min(875, Width); MinHeight = Math.Min(580, Height);
+        updater = updates;
+        Title = "SMT   ·   Stellaris Multiplayer Toolkit";
+        Width = Math.Min(1270, SystemParameters.WorkArea.Width);
+        Height = Math.Min(830, SystemParameters.WorkArea.Height);
+        MinWidth = Math.Min(890, Width); MinHeight = Math.Min(580, Height);
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         FontFamily = InterfaceFont; FontSize = 15; UseLayoutRounding = true;
         SnapsToDevicePixels = true;
         Language = System.Windows.Markup.XmlLanguage.GetLanguage("zh-CN");
-        TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
+        TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
+        RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
+        TextOptions.SetTextRenderingMode(this, TextRenderingMode.Grayscale);
         WindowStyle = WindowStyle.SingleBorderWindow;
-        Icon = Asset("icon");
-        Content = shell; body.Content = content;
-        portable = !File.Exists(Path.Combine(AppContext.BaseDirectory, "installed.mode"));
-        folder = portable ? Environment.GetEnvironmentVariable("CONCORD_PORTABLE_DATA") ?? Path.Combine(AppContext.BaseDirectory, "Data") :
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StellarisConcord");
+        // WPF can resolve the frame nearest the OS caption and taskbar icon sizes.
+        Icon = BitmapFrame.Create(new Uri("pack://application:,,,/SMT;component/Assets/smt.ico"),
+            BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        root.Children.Add(shell); Content = root; content.Style = (Style)FindResource("ReportList");
+#if SMT_SMOKE
+        portable = true;
+        folder = Path.Combine(AppContext.BaseDirectory, "SmokeData");
+#else
+        (portable, folder) = AppStorage.Resolve(AppContext.BaseDirectory,
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            Environment.GetEnvironmentVariable("SMT_PORTABLE_DATA"));
+#endif
         try
         {
             Directory.CreateDirectory(folder);
@@ -94,30 +114,64 @@ public partial class Main : Window
         }
         catch (Exception) { readOnly = true; }
         AllowDrop = true;
-        DragOver += (_, e) => { e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; };
-        Drop += async (_, e) => { if (e.Data.GetData(DataFormats.FileDrop) is string[] paths) await Import(paths); };
+        DragOver += (_, e) => { e.Effects = inspectors.Count == 0 && e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; };
+        Drop += async (_, e) => { if (inspectors.Count == 0 && e.Data.GetData(DataFormats.FileDrop) is string[] paths) await Import(paths); };
         PreviewKeyDown += async (_, e) =>
         {
+            if (inspectors.Count != 0) return;
+            if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.F)
+            {
+                if (multi && view != 2 && roster.Items.Count >= 2) { view = 2; selected = ""; query = ""; Draw(true); }
+                if (searchField != null) { e.Handled = true; searchField.Focus(); searchField.SelectAll(); }
+                return;
+            }
+            if (Keyboard.Modifiers == ModifierKeys.None && e.Key == Key.F5 && !busy && !multi)
+            { e.Handled = true; await Refresh(); return; }
+            if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.D1) { e.Handled = true; Switch(false); return; }
+            if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.D2) { e.Handled = true; Switch(true); return; }
             if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.V && Keyboard.FocusedElement is not TextBox)
-            { e.Handled = true; await Paste(); }
+            { e.Handled = true; await PasteAny(); }
         };
         Loaded += async (_, _) =>
         {
             Theme();
-#if CONCORD_SMOKE
-            if (Environment.GetEnvironmentVariable("CONCORD_FIXTURE") == "1") DemoEnvironment();
-            else await Refresh();
-            await Smoke();
-#else
-            await Refresh();
-            _ = CheckForUpdatesLaterAsync();
+#if !SMT_SMOKE
+            _ = AutoCheckAsync(Task.Delay, updateLifetime.Token);
 #endif
+            await Refresh();
         };
-        Activated += (_, _) => { if (IsLoaded && prefs.Theme == "跟随系统" && SystemLight() != day) { Theme(); Draw(); } };
-        SizeChanged += (_, e) => { if (IsLoaded && (e.PreviousSize.Height < 745 != ActualHeight < 745 || e.PreviousSize.Width < 1030 != ActualWidth < 1030)) Draw(); };
+        Activated += (_, _) => ApplySystemTheme();
+#if !SMT_SMOKE
+        SystemEvents.UserPreferenceChanged += WindowsPreferencesChanged;
+        Closed += (_,_) => SystemEvents.UserPreferenceChanged -= WindowsPreferencesChanged;
+#endif
+        SizeChanged += (_, e) =>
+        {
+            static (bool, bool, bool) Layout(Size s) => (s.Height < 710 || s.Width < 1100, s.Width < 850, s.Height < 600);
+            if (IsLoaded && Layout(e.PreviousSize) != Layout(e.NewSize)) Draw();
+        };
         StateChanged += (_, _) => { if (IsLoaded) Draw(); };
-        Closing += (_, _) => cancellation?.Cancel();
+        ContentRendered += OnUpdateRendered;
+        Closing += (_, e) =>
+        {
+            if (startingUpdate) { e.Cancel = true; return; }
+            updateLifetime.Cancel();
+            cancellation?.Cancel();
+            foreach (var sheet in inspectors) sheet.Close();
+        };
     }
+    void WindowsPreferencesChanged(object sender, UserPreferenceChangedEventArgs e)
+    {
+        if (!Dispatcher.HasShutdownStarted) Dispatcher.InvokeAsync(ApplySystemTheme);
+    }
+
+    void ApplySystemTheme()
+    {
+        if (!IsLoaded || inspectors.Count != 0 || prefs.Theme != "跟随系统" || SystemLight() == day) return;
+        Theme();
+        Draw();
+    }
+
     string SettingsPath => Path.Combine(folder, "settings.json");
     string Nick => string.IsNullOrWhiteSpace(prefs.Player) ? "本机玩家" : prefs.Player;
     void SavePrefs()
@@ -129,23 +183,56 @@ public partial class Main : Window
     {
         day = prefs.Theme == "日间" || (prefs.Theme == "跟随系统" && SystemLight());
         Brush C(string light, string dark) => ColorOf(day ? light : dark);
-        bg = C("F4F8FA", "0D1521"); panel = C("FFFFFF", "121E2C"); line = C("D4E1E8", "283949");
-        soft = C("EAF1F6", "192738"); fg = C("182F44", "E6EEF9"); muted = C("485F72", "A4B7CC");
-        accent = C("056D66", "7BE8D4"); amber = C("92470B", "FFBF75"); warm = C("FFF1D8", "2A292A"); button = C("FCFEFF", "1B2C3E");
-        Background = bg; shell.Background = bg; Foreground = fg;
+        bg = C("F3F6FA", "0D1523"); panel = C("FFFFFF", "141F30"); line = C("DCE4EE", "253449");
+        soft = C("EBF1F7", "19273A"); fg = C("152C45", "ECF3FE"); muted = C("50647B", "A1B4CA");
+        accent = C("086E71", "6BE3D4"); amber = C("965005", "FFC381"); warm = C("FFF6E8", "2C2829");
+        button = C("FFFFFF", "1D3046"); nav = C("E6EEF5", "101D2E"); active = C("C8E9EA", "163B46");
+        dim = C("647990", "839AB4"); surface = C("E6F2F8", "112942"); rim = C("BDDCE7", "25536B");
+        selection = C("D0E3F6", "233B55"); selectInk = C("234F7F", "C0DCFF");
+        rowPick = C("E4EFFA", "20354C"); rowOver = C("F1F5FA", "1B2B3F");
+        rowPickOver = C("D9E9F8", "263F59");
+        var styles = Application.Current.Resources;
+        styles["HoverWash"] = C("0C203F64", "12ABC9F5");
+        styles["KeyInk"] = C("42679A", "A7C9F5");
+        styles["InputInk"] = C("58749A", "799BC2");
+        styles["CheckEdge"] = C("94ACC6", "57718C");
+        styles["TickFill"] = C("416C9F", "A8CAF1");
+        styles["TickInk"] = C("FFFFFF", "102337");
+        styles["TextSurface"] = C("FFFFFF", "192A40");
+        Background = bg; shell.Background = bg; Foreground = fg; MatchFrame();
     }
-    void Tell(string text) { message = text; if (status != null) { status.Text = text; status.ToolTip = text; } }
+    void Tell(string text)
+    {
+        message = text;
+        if (status != null) status.ToolTip = status.Text = text;
+        if (busy && busyDetail != null) busyDetail.ToolTip = busyDetail.Text = text;
+    }
     static string Date(long unix) => unix <= 0 ? "未知" : DateTimeOffset.FromUnixTimeSeconds(unix).ToLocalTime().ToString("yyyy-MM-dd HH:mm");
     static string Val(string? v, string fallback = "未声明") => string.IsNullOrWhiteSpace(v) ? fallback : v;
     static string Warnings(Snapshot s) => string.Join(" · ", new[] { s.Warning, s.Mods.Count(m => m.Warning != "") is int n && n > 0 ? $"{n} 项本机异常" : "" }.Where(x => x != ""));
-    static string Coverage(Snapshot s) => s.Mods.Any(m => m.Hash != "") ? $"已核对 {s.Mods.Count(m => m.Hash != "")}/{s.Mods.Length} 项文件，复用 {s.Mods.Sum(m => m.Reused):N0} 个文件" : "快查 · 未计算内容指纹";
+    static string Coverage(Snapshot s) => s.Mods.Any(m => m.Hash != "")
+        ? $"深度校验 {s.Mods.Count(m => m.Hash != "")}/{s.Mods.Length} 个 Mod，复用 {s.Mods.Sum(m => m.Reused):N0} 个文件"
+        : EnvironmentToken.KeyFor(s) != null ? "已有环境指纹，未做深度校验" : "快查 · 无环境指纹";
 
     readonly Dictionary<string, BitmapImage> assets = [];
     BitmapImage Asset(string file)
     {
         if (!assets.TryGetValue(file, out var image))
-            assets[file] = image = new BitmapImage(new Uri("pack://application:,,,/StellarisConcord;component/Assets/" + file + ".png"));
+            assets[file] = image = new BitmapImage(new Uri("pack://application:,,,/SMT;component/Assets/" + file + ".png"));
         return image;
+    }
+    Image BrandMark(double size)
+    {
+        var mark = new Image
+        {
+            Source = Asset(day ? "logo-day" : "logo-night"),
+            Width = size,
+            Height = size,
+            Stretch = Stretch.Uniform,
+            SnapsToDevicePixels = true
+        };
+        RenderOptions.SetBitmapScalingMode(mark, BitmapScalingMode.Fant);
+        return mark;
     }
     static StackPanel Row(params UIElement[] items)
     {
@@ -161,7 +248,7 @@ public partial class Main : Window
     TextBlock T(string text, double size = 14, Brush? color = null, bool bold = false, bool mono = false) => new()
     {
         Text = text,
-        FontSize = size switch { <= 12 => 13, 13 => 14, 14 => 15, _ => size },
+        FontSize = size switch { <= 12 => 13, 13 => 13.5, 14 => 14.5, _ => size },
         Foreground = color ?? fg,
         FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal,
         VerticalAlignment = VerticalAlignment.Center,
@@ -184,7 +271,13 @@ public partial class Main : Window
     Button B(string label, Action click, string kind = "", IconName icon = IconName.None, string? tip = null)
     {
         bool primary = kind == "primary", flat = kind is "plain" or "link" or "tab";
-        var color = primary ? (day ? Brushes.White : ColorOf("0B282D")) : kind is "link" or "tab" ? accent : kind == "plain" ? muted : fg;
+        var color = primary ? (day ? Brushes.White : ColorOf("0B282D")) : kind switch
+        {
+            "link" => accent,
+            "tab" => selectInk,
+            "plain" => muted,
+            _ => fg
+        };
         var r = new DockPanel { VerticalAlignment = VerticalAlignment.Center };
         if (icon != IconName.None)
         {
@@ -195,7 +288,8 @@ public partial class Main : Window
         var b = new Button
         {
             Content = r,
-            Height = 36,
+            Tag = primary ? "Primary" : null,
+            Height = 37,
             Padding = new Thickness(compact ? 7 : flat ? 9 : 14, 0, compact ? 7 : flat ? 9 : 14, 0),
             Background = primary ? accent : flat ? Clear : button,
             BorderBrush = flat || primary ? Clear : line,
@@ -225,41 +319,10 @@ public partial class Main : Window
     Button Tab(string label, bool active, Action click, IconName icon = IconName.None)
     {
         var b = B(label, click, active ? "tab" : "plain", icon);
-        if (active) b.BorderThickness = new Thickness(0, 0, 0, 3);
-        if (active) b.BorderBrush = accent;
-        b.Height = compact ? 44 : 55; b.Margin = new Thickness(0, 0, 10, 0); return b;
-    }
-    void Draw(bool reset = false)
-    {
-        var scroll = reset ? 0 : body.VerticalOffset;
-        shell.Children.Clear();
-        var brand = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, compact ? 12 : 44, 0) };
-        brand.Children.Add(T("群星同调院", 18, fg, true));
-        brand.Children.Add(T("Mod 联机校验", 11, muted));
-        var logo = new Image { Source = Asset(day ? "logo-day" : "logo-night"), Width = 38, Height = 38, Cursor = Cursors.Hand, ToolTip = "关于群星同调院" };
-        logo.MouseLeftButtonUp += (_, _) => About();
-        var tabs = Row(logo, brand, Tab("本机校验", !multi, () => Switch(false), IconName.Monitor), Tab("多人对比", multi, () => Switch(true), IconName.Players));
-        var tools = Row(B(compact ? "" : "历史记录", ShowHistory, "plain", IconName.History, "历史记录"),
-            B("", () => { prefs.Theme = day ? "夜间" : "日间"; SavePrefs(); Theme(); Draw(); }, "plain", day ? IconName.Sun : IconName.Moon, "切换昼夜"),
-            B("", Settings, "plain", IconName.Settings, "设置"));
-        var top = Box(Sides(tabs, tools), day ? panel : ColorOf("0E1825"));
-        top.Padding = new Thickness(compact ? 16 : 28, 0, 6, 0); top.Height = compact ? 49 : 64; top.BorderBrush = line; top.BorderThickness = new Thickness(0, 0, 0, 1);
-        DockTo(shell, top, Dock.Top);
-        status = T(message, 13, muted); status.ToolTip = message;
-        var foot = Box(Sides(status, T((readOnly ? "无法保存设置" : Environment.GetEnvironmentVariable("CONCORD_FALLBACK") == "1" ? "便携版 · 已改存用户目录" : portable ? "便携版" : "安装版") + "   ·   v" + ProductVersion, 12, muted)), soft);
-        foot.Padding = new Thickness(22, 0, 20, 0); foot.Height = 33; DockTo(shell, foot, Dock.Bottom);
-        DockTo(shell, Hero(), Dock.Top);
-        var margin = compact ? 18 : 36;
-        var bar = Toolbar(); bar.Margin = new Thickness(margin, 0, margin, 0);
-        DockTo(shell, bar, Dock.Top);
-        content.Margin = new Thickness(margin, 4, margin, 18);
-        shell.Children.Add(body);
-        RenderBody();
-        body.ScrollToVerticalOffset(scroll);
-    }
-    void Switch(bool compare)
-    {
-        if (multi == compare) return;
-        multi = compare; query = ""; Draw(true);
+        b.Background = active ? selection : Clear;
+        b.Height = 36;
+        b.Padding = new Thickness(compact ? 11 : 15, 0, compact ? 11 : 15, 0);
+        b.Margin = new Thickness(0, 0, 6, 0);
+        return b;
     }
 }

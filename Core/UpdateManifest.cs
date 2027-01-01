@@ -4,7 +4,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace Concord;
+namespace SMT;
 
 public sealed record UpdateAsset(string Name, long Size, string Sha256);
 public sealed record VerifiedUpdate(string Version, string Tag, string Notes, UpdateAsset Portable, UpdateAsset Installer);
@@ -39,12 +39,13 @@ k5CTNywSqZLIES3Z5ZpvilkvvVNEg4XliZYDf7cWePrjCiqXKgPtLB7n/g==
             string version = root.GetProperty("version").GetString() ?? "";
             string tag = root.GetProperty("tag").GetString() ?? "";
             string notes = root.GetProperty("notes").GetString() ?? "";
-            if (!VersionPattern.IsMatch(version) || tag != "v" + version || notes.Length > 4000) return null;
-            var portable = ReadAsset(root.GetProperty("portable"), "StellarisConcord-Portable-x64.exe");
-            var installer = ReadAsset(root.GetProperty("installer"), "StellarisConcord-Setup-x64.exe");
+            if (version.Length > 80 || tag != "v" + version || notes.Length > 4000) return null;
+            _ = Parse(version);
+            var portable = ReadAsset(root.GetProperty("portable"), "SMT-Portable-x64.exe");
+            var installer = ReadAsset(root.GetProperty("installer"), "SMT-Setup-x64.exe");
             return portable == null || installer == null ? null : new(version, tag, notes, portable, installer);
         }
-        catch (Exception e) when (e is CryptographicException or JsonException or InvalidOperationException or KeyNotFoundException or FormatException or ArgumentException)
+        catch (Exception e) when (e is CryptographicException or JsonException or InvalidOperationException or KeyNotFoundException or FormatException or ArgumentException or OverflowException)
         {
             return null;
         }
@@ -87,7 +88,9 @@ k5CTNywSqZLIES3Z5ZpvilkvvVNEg4XliZYDf7cWePrjCiqXKgPtLB7n/g==
     static (int Major, int Minor, int Patch, string? Pre) Parse(string input)
     {
         var m = VersionPattern.Match(input);
-        if (!m.Success) throw new ArgumentException("版本号无效", nameof(input));
+        if (!m.Success || m.Length != input.Length ||
+            (m.Groups[4].Success && m.Groups[4].Value.Split('.').Any(part => part.Length == 0)))
+            throw new ArgumentException("版本号无效", nameof(input));
         return (int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture),
             int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture),
             int.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture),

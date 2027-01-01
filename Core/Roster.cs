@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-namespace Concord;
+namespace SMT;
 
 public enum Admission { Added, Duplicate, Older, Confirm, Replaced }
 public sealed class Roster

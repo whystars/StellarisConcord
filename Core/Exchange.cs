@@ -4,12 +4,13 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Concord;
+namespace SMT;
 
 public static class Exchange
 {
     const int Limit = 8 * 1024 * 1024;
-    const string Prefix = "SC1:";
+    const string Prefix = "SMT1:";
+    const string WrongFormat = "报告格式不匹配，请使用同一版本的 SMT 重新校验并分享。";
     static readonly JsonSerializerOptions Options = new()
     {
         Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
@@ -50,24 +51,33 @@ public static class Exchange
                 throw new InvalidDataException("粘贴不完整，请改用文件");
             text = Encoding.UTF8.GetString(output.ToArray());
         }
+        else if (!text.StartsWith('{')) throw new InvalidDataException(WrongFormat);
         using var doc = JsonDocument.Parse(text, new JsonDocumentOptions { MaxDepth = 32 });
         var root = doc.RootElement;
         var fmt = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("Format", out var format) ? format.ToString() : "";
-        if (fmt == "StellarisConcord/1" && new[] { "Time", "CompleteList", "OrderKnown" }.Any(k => !root.TryGetProperty(k, out _)))
+        if (fmt != Snapshot.CurrentFormat) throw new InvalidDataException(WrongFormat);
+        if (new[] { "Time", "CompleteList", "OrderKnown" }.Any(k => !root.TryGetProperty(k, out _)))
             throw new InvalidDataException("时间或校验范围缺失，请重新导出");
-        Snapshot s = fmt switch
-        {
-            "StellarisConcord/1" => root.Deserialize<Snapshot>(Options)!,
-            _ => throw new InvalidDataException("无法识别校验结果格式")
-        };
+        var s = root.Deserialize<Snapshot>(Options)!;
+        if (s.Format != Snapshot.CurrentFormat) throw new InvalidDataException(WrongFormat);
         static bool Text(string? v, int max = 320) => v != null && v.Length <= max && !v.Any(char.IsControl);
         if (s.Mods == null || s.Mods.Length > 4096 || !Text(s.Player, 60) || string.IsNullOrWhiteSpace(s.Player)
             || !Text(s.Playset) || !Text(s.Build, 40) || !Text(s.Source) || !Text(s.Warning, 1000))
             throw new InvalidDataException("玩家或播放集信息无效");
+        if (s.EnvironmentToken != null && (!Text(s.EnvironmentToken, 128) ||
+            EnvironmentToken.Parse(s.EnvironmentToken).Build != s.Build || !s.CompleteList || !s.OrderKnown))
+            throw new InvalidDataException("无效的环境指纹");
+        static bool Digest(string? value) => value is { Length: 64 } && value.All(char.IsAsciiHexDigit);
+        static bool Valid(EffectiveFiles files) => files.Count >= 0 && Digest(files.Digest) && Digest(files.Scope);
+        bool hasEvidence = s.GameFiles != null;
+        if (hasEvidence != (s.ManifestHash != null) || (hasEvidence &&
+            (s.EnvironmentToken == null || !Digest(s.ManifestHash) || !Valid(s.GameFiles!))))
+            throw new InvalidDataException("本体或校验清单的文件摘要无效，请重新生成报告。");
         HashSet<string> ids = [];
         foreach (var m in s.Mods)
         {
             if (m == null || !Text(m.Id, 128) || !(SteamId(m.Id) || m.Local) || !ids.Add(m.Id)
+                || (m.Effective != null) != hasEvidence || (m.Effective != null && !Valid(m.Effective))
                 || !Text(m.Name) || !Text(m.Version) || !Text(m.Supports) || !Text(m.Warning, 1000)
                 || !Text(m.Batch, 32) || (m.Batch != "" && !SteamId(m.Batch)) || !Text(m.Hash, 64)
                 || (m.Hash != "" && (m.Hash.Length != 64 || !m.Hash.All(char.IsAsciiHexDigit)))

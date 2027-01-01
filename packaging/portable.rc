@@ -1,15 +1,15 @@
 #pragma code_page(65001)
 #include <windows.h>
 #include "../artifacts/version.h"
-1 ICON "../Desktop/Assets/concord.ico"
+1 ICON "../Desktop/Assets/smt.ico"
 #ifdef INSTALLER
-101 RCDATA "../artifacts/installer/StellarisConcord-Setup-x64.exe"
+101 RCDATA "../artifacts/smt/installer/SMT-Setup-x64.exe"
 #else
-101 RCDATA "../artifacts/app/StellarisConcord.exe"
+101 RCDATA "../artifacts/smt/app/SMT.exe"
 #endif
 1 VERSIONINFO
-FILEVERSION CONCORD_NUMBERS
-PRODUCTVERSION CONCORD_NUMBERS
+FILEVERSION SMT_NUMBERS
+PRODUCTVERSION SMT_NUMBERS
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_APP
 BEGIN
@@ -18,13 +18,13 @@ BEGIN
   BLOCK "080404b0"
   BEGIN
 #ifdef INSTALLER
-   VALUE "FileDescription", "群星同调院 · 安装程序"
+   VALUE "FileDescription", "群星联机工具箱 · 安装程序"
 #else
-   VALUE "FileDescription", "群星同调院 · 便携启动器"
+   VALUE "FileDescription", "群星联机工具箱 · 便携启动器"
 #endif
-   VALUE "ProductName", "Stellaris Concord"
-   VALUE "ProductVersion", CONCORD_VERSION
-   VALUE "FileVersion", CONCORD_VERSION
+   VALUE "ProductName", "Stellaris Multiplayer Toolkit"
+   VALUE "ProductVersion", SMT_VERSION
+   VALUE "FileVersion", SMT_VERSION
   END
  END
  BLOCK "VarFileInfo"

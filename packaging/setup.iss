@@ -1,34 +1,34 @@
 ﻿[Setup]
-AppId=StellarisConcord
-AppName=群星同调院
-AppVersion={#ConcordVersion}
-AppPublisher=Stellaris Concord
-DefaultDirName={localappdata}\Programs\StellarisConcord
-DefaultGroupName=群星同调院
+AppId=StellarisMultiplayerToolkit
+AppName=群星联机工具箱
+AppVersion={#SmtVersion}
+AppPublisher=Stellaris Multiplayer Toolkit
+DefaultDirName={localappdata}\Programs\SMT
+DefaultGroupName=群星联机工具箱
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 WizardStyle=modern
 DisableProgramGroupPage=yes
-SetupIconFile=..\Desktop\Assets\concord.ico
-UninstallDisplayIcon={app}\StellarisConcord.exe
-OutputDir=..\artifacts\installer
-OutputBaseFilename=StellarisConcord-Setup-x64
+SetupIconFile=..\Desktop\Assets\smt.ico
+UninstallDisplayIcon={app}\SMT.exe
+OutputDir=..\artifacts\smt\installer
+OutputBaseFilename=SMT-Setup-x64
 Compression=lzma2
 SolidCompression=yes
-CloseApplications=force
+CloseApplications=yes
 RestartApplications=no
 
 [Files]
-Source: "..\artifacts\app\StellarisConcord.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\artifacts\app\StellarisConcordLauncher.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\artifacts\smt\app\SMT.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\artifacts\smt\app\SMTLauncher.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "installed.mode"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{userprograms}\群星同调院"; Filename: "{app}\StellarisConcordLauncher.exe"
+Name: "{userprograms}\群星联机工具箱"; Filename: "{app}\SMTLauncher.exe"
 
 [Messages]
 SetupWindowTitle=安装 %1

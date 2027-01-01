@@ -1,45 +1,30 @@
-# 群星同调院 v0.1.0-beta.3 · 公开预览版
+# SMT · 0.2.0-beta.1 公开预览
 
-> 愿帝皇赐福每一次更新。镜像若有异，请以签名为准。
+从[发布页](https://github.com/whystars/StellarisMultiplayerToolkit/releases/tag/v0.2.0-beta.1)下载。请让全队使用同一份构建。安装 [.NET 10 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/10.0) 后，运行便携版或安装版。[使用步骤和数据位置](../README.md)已列出。
 
-beta.3 更新器改用固定签名清单，避开 GitHub Releases API 的匿名请求限额。启动时自动并行探测 GitHub、`gh-proxy.com` 和 `ghproxy.net`，选取签名有效且版本最新的清单。下载失败或 SHA-256 不符时尝试其他线路。设置里也可手动选择线路或填写自定义 HTTPS 镜像。
+## 试用流程
 
-## 下载
+1. 在「多人对比」打开四人示例。展开「Orbital Archive」检查两组的生效文件数与摘要，核对林深的更新时间和安装批次。退出示例。
+2. 进入「本机校验」，与队友交换完整环境指纹。记录双方游戏 Build 和指纹是否一致。遇到版本不同或无法计算的情况，请记录界面提示。
+3. 如有差异，各自导出 `.smt`，检查 Mod 版本、批次及顺序。复查后重新分享报告。双方再进游戏核对主菜单四位码。
+4. 反馈时说明工具版本、包类型、Windows 版本、Mod 数量、指纹和游戏码是否分别一致，以及能否进房。请隐去昵称、账号和本地路径，勿公开报告原文。
 
-目标平台是 Windows 10 / 11 x64、Steam 版群星和官方 Paradox 启动器。中文界面，内嵌简体中文字体。请先从[微软官方下载页](https://dotnet.microsoft.com/download/dotnet/10.0)安装 .NET 10 Desktop Runtime x64。缺少运行时时，两个原生启动入口都会询问是否打开下载页。
+## 测试长列表
 
-| 文件 | 用途 |
-|---|---|
-| [StellarisConcord-Portable-x64.exe](https://github.com/whystars/StellarisConcord/releases/download/v0.1.0-beta.3/StellarisConcord-Portable-x64.exe) | 单文件便携版。数据存放在旁边的 Data 文件夹 |
-| [StellarisConcord-Setup-x64.exe](https://github.com/whystars/StellarisConcord/releases/download/v0.1.0-beta.3/StellarisConcord-Setup-x64.exe) | 安装到当前用户目录。升级保留用户数据 |
-| [完整源码 ZIP](https://github.com/whystars/StellarisConcord/releases/download/v0.1.0-beta.3/StellarisConcord-0.1.0-beta.3-source.zip) | GPL-3.0-only 对应源码与构建脚本 |
-| [SHA256SUMS.txt](https://github.com/whystars/StellarisConcord/releases/download/v0.1.0-beta.3/SHA256SUMS.txt) | 发布文件摘要 |
+在「本机校验」收起环境指纹区。用 Ctrl+F 输入 Mod 名或创意工坊 ID，按 ↓ 进入结果、空格勾选、Esc 在搜索框内清空条件。核对「深度校验」数量是否保留隐藏项。用 End 跳到最后一项，按 Enter 打开详情，检查名称和 ID。多人对比里也能按 Ctrl+F 搜索完整列表。
 
-beta.1 和 beta.2 用户需手动安装 beta.3 一次。之后的版本通过静态签名 feed 检查更新。
+## 校验历史和联机昵称
 
-## 使用与更新
+1. 在「校验历史」里，选择实际成功进房时使用的环境，点「标记联机成功」。SMT 不会自动判断进房结果。
+2. 下一次校验后，从顶部「与本机对比」查看变化，或用「选作对照」和「对比两次」任选两个时点。较早记录在左，较晚记录在右。未经两边核对的完整文件不计为内容变化。
+3. 若需要修改联机昵称，先退出游戏和启动器。核对确认框中的设置路径与昵称。登录大厅后确认显示。需要改回时在「昵称备份」中选原来的名字，其他设置保留当前值。报告昵称始终单独设置。
 
-在「本机校验」检查播放集、设置昵称并导出 .concord。队友在「多人对比」中导入结果，逐人检查版本、更新时间、安装批次和加载顺序。处理后重新校验并替换旧结果。最后以群星内的校验码和能否进房为准。
+## 试用软件更新
 
-自动更新清单在 GitHub 仓库 `main` 分支的 `updates/latest/`。国内线路代理读取相同的原始清单和 release 文件。自定义镜像根目录按以下结构提供同一签名清单和发布包。
+打开「软件更新」查看三条线路各自的状态。选择 GitHub 或镜像会立即保存选择并检查。自定义镜像需要点击「保存并检查」。取消勾选「自动检查更新」后，仍可手动检查。选择「自动」恢复三条线路并行核对。
 
-```text
-mirror-root/
-  latest/update.json
-  latest/update.sig
-  v0.1.0-beta.3/
-    StellarisConcord-Portable-x64.exe
-    StellarisConcord-Setup-x64.exe
-```
+当前版本与清单版本相同时无需升级。若某条线路未找到清单，请切回自动模式重试。若收到超时、HTTP 错误或签名异常，反馈时附上线路名和具体提示。自定义地址请先打码。
 
-签名清单固定了程序公钥和文件哈希。签名无效时不接受清单，SHA-256 不匹配时丢弃当前下载并换线路尝试。用户确认后才应用更新，不会静默安装。
+## 范围
 
-## 本机验证与未验收项目
-
-Windows 11 x64 开发机上通过 41 项测试、框架依赖发布构建和更新器合成 HTTP 测试。当前网络对 GitHub release 与两个默认代理的清单读取均成功。便携启动入口检查运行时后可以启动 WPF 应用，系统窗口边框随 Windows 原生绘制。GitHub Actions 状态见发布页关联的构建记录。
-
-Windows 10、无运行时的干净电脑、完整安装升级卸载、真实更新替换和多人联机还未验收。微软当前 .NET 10 支持表对 Windows 10 限于 LTSC 与 Enterprise 版本，Home / Pro 兼容性尚未实测。程序没有 Authenticode 签名。请使用[问题模板](https://github.com/whystars/StellarisConcord/issues/new/choose)反馈。不要公开上传校验文件、原始日志、账号或本机路径。
-
-[中文指南](README.md) · [English guide](README.en.md) · [详细验证记录](VALIDATION.md)
-
-群星同调院是独立制作的玩家工具，采用 GPL-3.0-only。
+联机昵称已用模拟配置验证备份和恢复，仍需确认实际大厅显示。跨机指纹准确率、Windows 10 支持及安装升级流程见[验证记录](../VALIDATION.md)。

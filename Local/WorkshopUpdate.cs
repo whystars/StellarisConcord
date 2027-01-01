@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using System.Text.Json;
 
-namespace Concord;
+namespace SMT;
 
 public static class WorkshopUpdate
 {

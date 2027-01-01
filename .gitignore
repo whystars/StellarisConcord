@@ -11,3 +11,11 @@ artifacts/
 *.concord
 *.log
 *.pfx
+
+*.smt
+**/SmokeData/
+**/PreviewData/
+**/NameBackups/
+*.pem
+**/__pycache__/
+tools/artwork/icon-check.png

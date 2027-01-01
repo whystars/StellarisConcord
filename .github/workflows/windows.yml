@@ -24,9 +24,7 @@ jobs:
         run: |
           dotnet new globaljson --sdk-version 10.0.301 --roll-forward disable
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          dotnet restore --locked-mode
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          dotnet restore Desktop --locked-mode
+          dotnet restore SMT.slnx --locked-mode
       - name: Build and test Windows packages
         shell: pwsh
         run: |
@@ -36,6 +34,12 @@ jobs:
           } else {
             ./packaging/build.ps1 -SkipInstaller
           }
+      - name: Exercise launcher updates and rollback in isolated directories
+        shell: pwsh
+        run: ./Tests/update-handoff.ps1
       - name: Render both themes with sample data and validate embedded glyphs
         shell: pwsh
         run: ./packaging/check-ui.ps1
+      - name: Measure both startup paths and exercise large catalog
+        shell: pwsh
+        run: ./packaging/check-desktop.ps1 -Repeats 1

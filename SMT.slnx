@@ -3,4 +3,7 @@
   <Project Path="Desktop/Desktop.csproj" />
   <Project Path="Local/Local.csproj" />
   <Project Path="Tests/Tests.csproj" />
+  <Folder Name="/Research/">
+    <Project Path="research/ChecksumLab/ChecksumLab.csproj" />
+  </Folder>
 </Solution>

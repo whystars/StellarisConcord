@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Headless payload compiled only inside the isolated handoff test.
+using SMT;
+using System.Security.Cryptography;
+
+var root = Environment.GetEnvironmentVariable("SMT_FIXTURE_ROOT");
+if (root == null || !File.Exists(Path.Combine(root, "test-only.txt"))) return 9;
+var scenario = File.ReadAllText(Path.Combine(root, "test-only.txt"));
+var installed = scenario.StartsWith("installed");
+var payload = Path.Combine(root, "SMT.exe");
+void Mark(string name, string text = "") => File.WriteAllText(Path.Combine(root,name), text);
+try
+{
+    // The actual setup bootstrapper invokes this stand-in for Inno Setup.
+    if (Path.GetFileName(Environment.ProcessPath) == "SMT-Setup.exe")
+    {
+        if (!installed || !args.SequenceEqual(new[]{"/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART",
+            "/NOCLOSEAPPLICATIONS", "/DIR=" + root})) throw new Exception("Unexpected setup arguments");
+        Mark("setup-ran");
+        if (scenario.EndsWith("-setup-failure")) return 1;
+        File.Copy(Path.Combine(root, "next.exe"), payload, true);
+        return 0;
+    }
+    if (Environment.GetEnvironmentVariable("SMT_UPDATE_ROLLBACK") == "1")
+    {
+        Mark("restored");
+        return 0;
+    }
+    if (Environment.GetEnvironmentVariable("SMT_UPDATE_READY") != null)
+    {
+        Mark("restart-attempted");
+        if (scenario.EndsWith("-startup-failure")) return 1;
+        if (!UpdateHandoff.ConfirmReady()) throw new Exception("Missing ready event");
+        Mark("ready");
+        return 0;
+    }
+    var stage = Path.Combine(root,"Data","SMT","Updates", installed ? "SMT-Setup-x64.exe" : "SMT-Portable-x64.exe");
+    var data = File.ReadAllBytes(stage);
+    string hash = Convert.ToHexStringLower(SHA256.HashData(data));
+    if (scenario.EndsWith("-changed")) hash = new string('0',64);
+    if (scenario.EndsWith("-refused")) Environment.SetEnvironmentVariable("SMT_LAUNCHER_PATH", "wrong");
+    try
+    {
+        await UpdateHandoff.StartAsync(stage,data.Length,hash,()=>Mark("verified"), CancellationToken.None);
+        Mark("accepted");
+    }
+    catch (InvalidDataException) when (scenario.EndsWith("-changed")) { Mark("rejected"); }
+    catch (IOException) when (scenario.EndsWith("-refused")) { Mark("rejected"); }
+    return 0;
+}
+catch (Exception e)
+{
+    Mark("error.txt",e.ToString());
+    return 5;
+}

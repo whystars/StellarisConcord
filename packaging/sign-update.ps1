@@ -13,8 +13,8 @@ function Get-Asset([string]$name){
  $file=Get-Item -LiteralPath $path
  return [ordered]@{name=$name;size=[long]$file.Length;sha256=(Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash.ToLowerInvariant()}
 }
-$notes='群星同调院 '+$version+' · Windows x64 预览版'
-$manifest=[ordered]@{schema=1;version=$version;tag="v$version";notes=$notes;portable=Get-Asset 'StellarisConcord-Portable-x64.exe';installer=Get-Asset 'StellarisConcord-Setup-x64.exe'}
+$notes='群星联机工具箱 '+$version+' · Windows x64 预览版。支持环境指纹、多人报告、校验历史和联机昵称。请使用同版本重新校验。'
+$manifest=[ordered]@{schema=1;version=$version;tag="v$version";notes=$notes;portable=Get-Asset 'SMT-Portable-x64.exe';installer=Get-Asset 'SMT-Setup-x64.exe'}
 $json=$manifest | ConvertTo-Json -Depth 8 -Compress
 $payload=[Text.Encoding]::UTF8.GetBytes($json)
 $signature=$key.SignData($payload,[Security.Cryptography.HashAlgorithmName]::SHA256,[Security.Cryptography.DSASignatureFormat]::IeeeP1363FixedFieldConcatenation)

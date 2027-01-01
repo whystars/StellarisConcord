@@ -1,97 +1,119 @@
 // SPDX-License-Identifier: GPL-3.0-only
-using System.Diagnostics;
 using System.IO;
 using System.Windows;
 
-namespace Concord;
+namespace SMT;
 
 public partial class Main
 {
-    async Task CheckForUpdatesLaterAsync()
+    readonly ReleaseUpdates updater;
+    readonly CancellationTokenSource updateLifetime = new();
+    CancellationTokenSource? download;
+    UpdateCheck? updateCheck;
+    Transfer? transfer;
+    bool checkingUpdates, startingUpdate;
+    string updateError = "", updateTime = "";
+    bool restoredUpdate = Environment.GetEnvironmentVariable("SMT_UPDATE_ROLLBACK") == "1";
+    Action? paintUpdates, paintTransfer;
+
+    UpdateSourceChoice UpdateMode => Enum.TryParse<UpdateSourceChoice>(prefs.UpdateSource, out var source)
+        && Enum.IsDefined(source) ? source : UpdateSourceChoice.Automatic;
+    UpdateOffer? Available => updateCheck?.Offer is { } o && UpdateManifest.IsNewer(o.Release.Version, ProductVersion) ? o : null;
+    UpdateAsset Package(UpdateOffer o) => portable ? o.Release.Portable : o.Release.Installer;
+
+    void OnUpdateRendered(object? sender, EventArgs e)
     {
-        await Task.Delay(TimeSpan.FromSeconds(5));
-        if (IsVisible) await CheckForUpdatesAsync(false);
+        ContentRendered -= OnUpdateRendered;
+        if (UpdateHandoff.ConfirmReady())
+            Tell($"SMT 已更新至 v{ProductVersion}");
     }
 
-    async Task CheckForUpdatesAsync(bool manual)
+    async Task AutoCheckAsync(Func<TimeSpan, CancellationToken, Task> wait, CancellationToken token)
     {
         try
         {
-            var choice = Enum.TryParse<UpdateSourceChoice>(prefs.UpdateSource, out var source)
-                ? source : UpdateSourceChoice.Automatic;
-            if (manual) Tell("正在验证更新来源…");
-            var offer = await new ReleaseUpdates().CheckAsync(choice, prefs.MirrorUrl, !portable);
-            if (!UpdateManifest.IsNewer(offer.Release.Version, ProductVersion))
+            await wait(TimeSpan.FromSeconds(8), token);
+            bool first = true;
+            while (!token.IsCancellationRequested)
             {
-                if (manual) Dialog("检查更新", (w, p) =>
-                {
-                    p.Children.Add(T("已是最新版本", 18, fg, true));
-                    p.Children.Add(Para($"当前版本 v{ProductVersion}。{offer.RouteSummary}。"));
-                    p.Children.Add(B("关闭", w.Close, "primary"));
-                }, 430);
-                return;
+                // Do not replace the contents of a panel the user is editing.
+                if (prefs.AutoUpdate && paintUpdates == null && !restoredUpdate &&
+                    (!first || updateCheck == null)) await CheckForUpdatesAsync();
+                first = false;
+                await wait(TimeSpan.FromHours(6), token);
             }
-            Dialog("发现同调院更新", (w, p) =>
-            {
-                p.Children.Add(T($"v{offer.Release.Version}", 20, accent, true));
-                p.Children.Add(Para(offer.Release.Notes));
-                p.Children.Add(Para($"来源　{offer.SourceName}　·　{offer.RouteSummary}　·　ECDSA 签名有效", muted));
-                var asset = portable ? offer.Release.Portable : offer.Release.Installer;
-                p.Children.Add(Para($"下载　{asset.Size / 1024d / 1024d:N1} MiB　·　SHA-256 校验后才会应用", muted));
-                var controls = Row(
-                    B("下载并更新", async () => { w.Close(); await DownloadAndApplyAsync(offer); }, "primary", IconName.Download),
-                    B("稍后", w.Close));
-                controls.Margin = new Thickness(0, 12, 0, 0);
-                p.Children.Add(controls);
-            }, 550);
         }
-        catch (OperationCanceledException) { }
-        catch (Exception e)
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+    }
+
+    void PaintUpdateState()
+    {
+        if (updateLifetime.IsCancellationRequested) return;
+        RefreshUpdateNav();
+        paintUpdates?.Invoke();
+    }
+
+    async Task CheckForUpdatesAsync()
+    {
+        if (checkingUpdates || download != null) return;
+        checkingUpdates = true;
+        updateError = "";
+        PaintUpdateState();
+        try
         {
-            if (manual) Dialog("检查更新失败", (w, p) =>
-            {
-                p.Children.Add(Para(e.Message, amber));
-                p.Children.Add(B("关闭", w.Close, "primary"));
-            }, 470);
-            else Tell("自动检查更新失败 · 打开设置并点「检查更新」查看线路诊断");
+            updateCheck = await updater.ProbeAsync(UpdateMode, prefs.MirrorUrl, !portable, updateLifetime.Token);
+            updateTime = DateTime.Now.ToString("MM-dd HH:mm");
+            if (Available is { } offer && !busy && paintUpdates == null)
+                Tell($"发现 SMT v{offer.Release.Version}，点击「软件更新」查看。");
         }
+        catch (OperationCanceledException) when (updateLifetime.IsCancellationRequested) { }
+        catch (Exception e) { updateCheck = null; updateError = e.Message; }
+        finally { checkingUpdates = false; PaintUpdateState(); }
     }
 
     async Task DownloadAndApplyAsync(UpdateOffer offer)
     {
+        if (download != null || checkingUpdates || Available != offer) return;
+        if (busy || !uint.TryParse(Environment.GetEnvironmentVariable("SMT_LAUNCHER_PID"), out _))
+        {
+            updateError = busy ? "本机校验尚未结束，请完成后再更新。" : "请从便携版 EXE 或安装版快捷方式启动后再更新。";
+            PaintUpdateState();
+            return;
+        }
+        using var operation = CancellationTokenSource.CreateLinkedTokenSource(updateLifetime.Token);
+        var token = operation.Token;
+        download = operation;
+        updateError = "";
+        PaintUpdateState();
         try
         {
-            var asset = portable ? offer.Release.Portable : offer.Release.Installer;
-            var updates = Path.Combine(folder, "Updates");
-            Directory.CreateDirectory(updates);
+            var asset = Package(offer);
+            var updates = Directory.CreateDirectory(Path.Combine(folder, "Updates")).FullName;
             var stage = Path.Combine(updates, asset.Name);
-            Tell("正在下载并校验更新…");
-            await new ReleaseUpdates().DownloadVerifiedAsync(offer, asset, stage);
-            if (portable)
+            var progress = new Progress<Transfer>(value =>
             {
-                string launcher = Environment.GetEnvironmentVariable("CONCORD_LAUNCHER_PATH") ?? "";
-                if (string.IsNullOrWhiteSpace(launcher) || !File.Exists(launcher)) throw new InvalidOperationException("找不到便携版启动程序，无法安全替换。");
-                if (!uint.TryParse(Environment.GetEnvironmentVariable("CONCORD_LAUNCHER_PID"), out var processId))
-                    throw new InvalidOperationException("无法等待便携版启动程序安全退出。");
-                var start = new ProcessStartInfo(stage, $"--apply-update \"{launcher}\" {processId}")
-                { UseShellExecute = true, WorkingDirectory = updates };
-                _ = Process.Start(start) ?? throw new IOException("无法启动更新替换程序。");
-            }
-            else
+                if (operation != download || startingUpdate) return;
+                transfer = value;
+                paintTransfer?.Invoke();
+            });
+            await updater.DownloadVerifiedAsync(offer, asset, stage, token, progress);
+            await UpdateHandoff.StartAsync(stage, asset.Size, asset.Sha256, () =>
             {
-                _ = Process.Start(new ProcessStartInfo(stage) { UseShellExecute = true, WorkingDirectory = updates })
-                    ?? throw new IOException("无法启动安装程序。");
-            }
-            Application.Current.Shutdown();
+                startingUpdate = true;
+                PaintUpdateState();
+            }, token);
+            startingUpdate = false;
+            Close();
         }
-        catch (Exception e)
+        catch (OperationCanceledException) { updateError = "下载已取消，当前版本未更改。"; }
+        catch (Exception e) { updateError = e.Message; }
+        finally
         {
-            Dialog("更新未应用", (w, p) =>
-            {
-                p.Children.Add(Para(e.Message, amber));
-                p.Children.Add(Para("当前程序保持不变。可检查网络和文件夹权限后重新检查更新。", muted));
-                p.Children.Add(B("关闭", w.Close, "primary"));
-            }, 480);
+            download = null;
+            transfer = null;
+            startingUpdate = false;
+            PaintUpdateState();
+            if (paintUpdates == null && updateError.Length > 0 && !updateLifetime.IsCancellationRequested) Tell(updateError);
         }
     }
 }
