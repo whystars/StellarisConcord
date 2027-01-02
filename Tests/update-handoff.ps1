@@ -137,7 +137,7 @@ function Test-UpdateScenario([string]$Name, [switch]$WithSetup) {
         }
         foreach ($location in 'Menu','Desktop') {
             $links = @(Get-ChildItem -LiteralPath "$root\$location" -Filter '*.lnk')
-            if ($links.Count -ne 1 -or (New-Object -ComObject WScript.Shell).CreateShortcut($links[0].FullName).TargetPath -ne $exe) {
+            if ($links.Count -ne 1 -or (Get-ShortcutTarget $links[0].FullName) -ne $exe) {
                 throw "Incorrect $location shortcut after update"
             }
         }

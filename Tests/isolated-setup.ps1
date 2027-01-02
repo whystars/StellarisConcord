@@ -15,6 +15,12 @@ function New-IsolatedSetup([string]$Source, [string]$AppId) {
     return $script
 }
 
+function Get-ShortcutTarget([string]$Path) {
+    $file = Get-Item -LiteralPath $Path
+    $folder = (New-Object -ComObject Shell.Application).NameSpace($file.DirectoryName)
+    return $folder.ParseName($file.Name).ExtendedProperty('System.Link.TargetParsingPath')
+}
+
 function Test-IsolatedUninstall([string]$Directory, [string]$Workspace) {
     $work = (Resolve-Path -LiteralPath $Workspace).Path
     $dir = Get-Item -LiteralPath $Directory

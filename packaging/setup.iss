@@ -99,7 +99,7 @@ Filename: "{app}\SMTLauncher.exe"; WorkingDir: "{app}"; Description: "{cm:StartT
 // Keep this install's existing link when the wizard switches languages.
 function ShortcutName(Location: String): String;
 var Folder, Other, LinkPath, Target: String;
-    Shell, Link: Variant;
+    Shell, Parent, Item, Link: Variant;
 begin
   Result := CustomMessage('ProductName');
   if Location = 'desktop' then Folder := ExpandConstant('{autodesktop}\')
@@ -108,9 +108,12 @@ begin
   LinkPath := Folder + Other + '.lnk';
   if not FileExists(LinkPath) then Exit;
   try
-    Shell := CreateOleObject('WScript.Shell');
-    Link := Shell.CreateShortcut(LinkPath);
-    Target := Link.TargetPath;
+    // WScript.Shell can return an empty target for names outside the system code page.
+    Shell := CreateOleObject('Shell.Application');
+    Parent := Shell.NameSpace(Folder);
+    Item := Parent.ParseName(Other + '.lnk');
+    Link := Item.GetLink;
+    Target := Link.Path;
     if CompareText(Target, ExpandConstant('{app}\SMTLauncher.exe')) = 0 then
       Result := Other;
   except

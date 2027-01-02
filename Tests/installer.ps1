@@ -63,7 +63,8 @@ if ([IO.File]::ReadAllText($blocked) -ne 'preserve' -or !$failure.Contains('无�
 Write-Output 'PASS zhCN blocked destination shows recovery advice and preserves the blocking file'
 
 foreach ($lang in 'zhCN','en') {
-    $dir = "$work\test $lang"
+    # Exercise shortcut names and paths outside the system ANSI code page.
+    $dir = "$work\test ⭐ $lang"
     $tasks = if ($lang -eq 'zhCN') { 'desktopicon' } else { '!desktopicon' }
     Invoke-TestInstall $dir $lang $tasks
     $label = if ($lang -eq 'zhCN') { '群星联机工具箱' } else { 'Stellaris Multiplayer Toolkit' }
@@ -72,8 +73,11 @@ foreach ($lang in 'zhCN','en') {
         !(Test-Path -LiteralPath "$dir\installed.mode") -or (Test-Path -LiteralPath "$dir\machine.mode")) {
         throw "Incorrect scope, language or shortcuts in $dir"
     }
-    $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut("$dir\Menu\$label.lnk")
-    if ($shortcut.TargetPath -ne "$dir\SMTLauncher.exe") { throw 'Wrong shortcut target' }
+    $target = Get-ShortcutTarget "$dir\Menu\$label.lnk"
+    if ($target -ne "$dir\SMTLauncher.exe") { throw "Wrong shortcut target '$target' in $dir" }
+    if ($lang -eq 'zhCN') {
+        Copy-Item -LiteralPath "$dir\Menu\$label.lnk" -Destination "$work\other.lnk"
+    }
     Write-Output "PASS $lang current user, menu launcher, desktop option $tasks"
 
     $other = if ($lang -eq 'zhCN') { 'en' } else { 'zhCN' }
@@ -94,9 +98,7 @@ foreach ($lang in 'zhCN','en') {
 $dir = "$work\separate install"
 New-Item -ItemType Directory -Path "$dir\Menu" | Out-Null
 $otherLink = "$dir\Menu\群星联机工具箱.lnk"
-$link = (New-Object -ComObject WScript.Shell).CreateShortcut($otherLink)
-$link.TargetPath = "$work\test zhCN\SMTLauncher.exe"
-$link.Save()
+Copy-Item -LiteralPath "$work\other.lnk" -Destination $otherLink
 $before = (Get-FileHash -LiteralPath $otherLink).Hash
 Invoke-TestInstall $dir 'en' '!desktopicon'
 if ((Get-FileHash -LiteralPath $otherLink).Hash -ne $before -or
