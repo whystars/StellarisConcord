@@ -14,9 +14,63 @@ public partial class Main
     // or foreground window is required.
     sealed class InputSource : PresentationSource
     {
+        public ModifierKeys Modifiers { get; init; }
         public override Visual RootVisual { get; set; } = null!;
         public override bool IsDisposed => false;
         protected override CompositionTarget GetCompositionTargetCore() => null!;
+    }
+
+    bool exerciseMotion;
+    async Task TestMotion(Action<string,double> shot, List<string> log)
+    {
+        if (new Prefs().Theme != "跟随系统") throw new Exception("First-run theme should follow Windows");
+        var input = new InputSource { RootVisual = root };
+        var focus = new Control { Style = (Style)FindResource("KeyFocus"), IsHitTestVisible = false };
+        root.Children.Add(focus);
+        focus.ApplyTemplate();
+        var ring = (Border)VisualTreeHelper.GetChild(focus,0);
+        if (ring.Visibility == Visibility.Visible) throw new Exception("Pointer focus ring");
+        root.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice,input,0,Key.Tab) { RoutedEvent=Keyboard.PreviewKeyDownEvent });
+        if (ring.Visibility != Visibility.Visible) throw new Exception("Missing Tab ring");
+        root.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice,0,MouseButton.Left) { RoutedEvent=Mouse.PreviewMouseDownEvent });
+        if (ring.Visibility == Visibility.Visible) throw new Exception("Retained ring after background click");
+        root.Children.Remove(focus);
+        exerciseMotion=true;
+        try
+        {
+            var planet = Children(fingerprintPlate!).OfType<Image>().Single(i=>i.RenderTransform is TransformGroup);
+            var offset = (TranslateTransform)((TransformGroup)planet.RenderTransform).Children[1];
+            var pos = new Point(476,52);
+            previewOrbit!(pos,false);
+            if (!offset.HasAnimatedProperties) throw new Exception("Missing planet motion");
+            await Task.Delay(245);
+            if (offset.X<4 || offset.Y>=0) throw new Exception("Planet tracking failed");
+            shot("planet-hover",1);
+            previewOrbit(null,false);
+            await Task.Delay(405);
+            if (Math.Abs(offset.X)+Math.Abs(offset.Y)>.01) throw new Exception("Planet reset failed");
+            var plateHeight=fingerprintPlate!.ActualHeight;
+            foldButton!.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));ArrangeSample();
+            if (!fingerprintPlate!.HasAnimatedProperties) throw new Exception("Missing fold animation");
+            await Task.Delay(265);ArrangeSample();
+            if(fingerprintPlate.ActualHeight>=plateHeight)throw new Exception("Plate didn't fold");
+            foldButton!.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            await Task.Delay(265);ArrangeSample();
+            prefs.Theme="日间";RefreshTheme();ArrangeSample();
+            if(themeCover==null || !day)throw new Exception("Missing theme transition");
+            await Task.Delay(380);
+            if(root.Children.Count!=1 || themeCover!=null)throw new Exception("Stale theme visual");
+            bool entered=false;
+            captureInspector=_=>entered=inspectors.Peek().Mask.HasAnimatedProperties;
+            Settings();captureInspector=null;
+            if(!entered || root.Children.Count!=2 || root.Children[1].IsHitTestVisible)
+                throw new Exception("Drawer failed to animate or intercepts clicks during dismissal");
+            await Task.Delay(240);
+            if(root.Children.Count!=1 || !shell.IsHitTestVisible)throw new Exception("Drawer left a stale layer");
+            prefs.Theme="夜间";Theme();Draw();ArrangeSample();
+        }
+        finally { exerciseMotion=false; }
+        log.Add("PASS first-run theme, keyboard ring, pointer dismissal, orbit tracking, return, fold, theme and drawer transitions");
     }
 
     async Task TestLists(Action<string,double> shot, List<string> log)
@@ -66,12 +120,20 @@ public partial class Main
         local=local! with {Data=sample};measured=sample;
         sortIndex=0;descending=false;query="";chosen.Clear();Draw(true);
         await Layout(); CheckVisible();
+        if (listFade is not {Opacity: > .9} || listFade.IsHitTestVisible) throw new Exception("List should fade when scrollable");
+        var modified = new InputSource { RootVisual = root, Modifiers = ModifierKeys.Control };
+        At(0).Grid.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice,modified,0,Key.Space)
+            { RoutedEvent = Keyboard.KeyDownEvent });
+        if (chosen.Count != 0) throw new Exception("Ctrl+Space toggled a row");
         Press(At(0).Grid,Key.Space);
         if (chosen.Count!=1 || !chosen.Contains(sample.Mods[0].Id)) throw new Exception("Space toggled wrong row");
         Press(At(0).Grid,Key.End);
         await Layout(); CheckVisible();
         var last=At(999);
         if(body.VerticalOffset < 47000) throw new Exception("End did not reach final page");
+        if (listFade.Opacity>.01) throw new Exception("Last row obscured");
+        shot("list-end",1);
+        log.Add("PASS list fades only above the final scroll position");
         Press(last.Grid,Key.Space);
         bool detail=false;
         captureInspector=title =>

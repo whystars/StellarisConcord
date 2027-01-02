@@ -1,6 +1,12 @@
-# SMT · 0.2.0-beta.1 公开预览
+# SMT 预览版试用指南
 
-从[发布页](https://github.com/whystars/StellarisMultiplayerToolkit/releases/tag/v0.2.0-beta.1)下载。请让全队使用同一份构建。安装 [.NET 10 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/10.0) 后，运行便携版或安装版。[使用步骤和数据位置](../README.md)已列出。
+从[发布列表](https://github.com/whystars/StellarisMultiplayerToolkit/releases)选择同一版本，确保全队版本一致。安装 [.NET 10 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/10.0) 后，运行便携版或安装版。[使用步骤和数据位置](../README.md)已列出。
+
+## 安装和首次启动
+
+- 首次安装 beta.2 时，默认选项为「为所有用户安装」，位置为 `%ProgramFiles%\SMT`。按 Windows 提示确认管理员权限。需要时可选「仅为我安装」。beta.1 安装版仅供当前用户使用，应用内升级会保留原范围。
+- 便携版放在可写文件夹内。换电脑时连同旁边的 `Data\SMT` 一起复制。发给朋友时只发 EXE。
+- 要确认实际版本，打开工具箱，点击左上角的 SMT 标志。自动读取结束后若提示历史未保存，请先使用本次指纹或导出报告，再检查数据目录的写入权限。
 
 ## 试用流程
 
@@ -24,6 +30,10 @@
 打开「软件更新」查看三条线路各自的状态。选择 GitHub 或镜像会立即保存选择并检查。自定义镜像需要点击「保存并检查」。取消勾选「自动检查更新」后，仍可手动检查。选择「自动」恢复三条线路并行核对。
 
 当前版本与清单版本相同时无需升级。若某条线路未找到清单，请切回自动模式重试。若收到超时、HTTP 错误或签名异常，反馈时附上线路名和具体提示。自定义地址请先打码。
+
+发现新版本后选择「下载并重启」。重新打开后检查版本、主题、报告昵称和已有历史。若提示「更新已回退」，请记录对应的版本与线路。安装版若提示无法恢复，保留备份并用原版本安装包按原路径和范围覆盖安装。便携版请保留原目录和 `.previous` 备份，关闭程序后重新下载原版本 EXE，放回原目录。
+
+[反馈更新问题](https://github.com/whystars/StellarisMultiplayerToolkit/issues/new?template=update.md)时只需要描述现象和界面提示。请勿附上个人数据目录、完整日志或私有镜像地址。
 
 ## 范围
 

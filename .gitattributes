@@ -5,6 +5,9 @@
 *.iss text eol=crlf
 *.otf binary
 *.png binary
+*.bmp binary
+*.isl text eol=crlf
+packaging/zh-CN.isl text eol=lf
 *.ico binary
 updates/**/update.json -text
 updates/**/update.sig -text

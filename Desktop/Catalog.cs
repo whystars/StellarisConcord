@@ -47,8 +47,8 @@ public partial class Main
             var groups = roster.Items.Select(EnvironmentToken.KeyFor).Distinct().ToList();
             foreach (var s in roster.Items)
             {
-                var c = flags.Contains(s.Player) ? amber : accent;
-                var badge = Box(T(StringInfo.GetNextTextElement(Val(s.Player)), 14, c, true), flags.Contains(s.Player) ? warm : active, 0, 15);
+                var c = flags.Contains(s.Player) ? amber : positive;
+                var badge = Box(T(StringInfo.GetNextTextElement(Val(s.Player)), 14, c, true), flags.Contains(s.Player) ? warm : day ? ColorOf("DCF3EE") : ColorOf("203C3C"), 0, 15);
                 badge.Width = badge.Height = 29; badge.Child.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
                 var name = T(s.Player, 14, fg, true); name.MaxWidth = compact ? 74 : 108; name.HorizontalAlignment = HorizontalAlignment.Left;
                 var key = EnvironmentToken.KeyFor(s);
@@ -65,16 +65,16 @@ public partial class Main
                 var card = Row(user,
                     B("", () => { roster.Remove(s); if (inExample && roster.Items.Count == 0) { EndExample(); return; } if (s.Player == lastLocalName) lastLocalName = ""; Draw(true); }, "plain", IconName.Close, $"移除 {s.Player}"));
                 var remove = (Button)card.Children[1]; remove.Padding = new Thickness(0); remove.Width = 23; remove.Margin = new Thickness(0, 0, 6, 0);
-                var wrap = Box(card, soft, 0, 9); wrap.Padding = new Thickness(11, 7, 0, 7);
+                var wrap = Box(card, panel, 0, 12, true); wrap.Padding = new Thickness(11, 7, 0, 7);
                 user.MouseEnter += (_, _) => wrap.Background = selection;
-                user.MouseLeave += (_, _) => wrap.Background = soft;
+                user.MouseLeave += (_, _) => wrap.Background = panel;
                 wrap.ToolTip = $"{s.Player}  ·  {s.Playset}  ·  Build {s.Build}\n{s.Mods.Length} 个 Mod    ·    {s.Time.LocalDateTime:g}\n{Coverage(s)}" + (key == null ? "" : "\n" + GroupKey(key));
                 list.Children.Add(M(wrap, 0, 0, 10));
             }
             var sc = new ScrollViewer { Content = list, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled };
             stack.Children.Add(M(sc, 0, compact ? 3 : 11));
         }
-        return M(Box(stack, panel, compact ? 12 : 18, 12, true), sidePad, 0, sidePad, compact ? 6 : 12);
+        return M(Box(stack, soft, compact ? 12 : 18, 16, true), sidePad, 0, sidePad, compact ? 6 : 12);
     }
     TextBox? searchField;
     TextBlock? resultCount;
@@ -120,7 +120,7 @@ public partial class Main
         if (multi)
         {
             foreach ((string name, int i) in new[] { ("按问题查看", 0), ("按玩家查看", 1), ("完整列表", 2) })
-                left.Children.Add(Tab(name, i == view, () => { view = i; selected = ""; query = ""; Draw(true); }));
+                left.Children.Add(Tab(name, i == view, () => { view = i; selected = ""; query = ""; Draw(true); RevealPage(); }));
             if (view == 2) right.Children.Add(Search());
         }
         else if (local != null)
@@ -171,14 +171,14 @@ public partial class Main
             sortLabels[index] = label;
             Click(label, () =>
             {
-                bool focus = label.IsKeyboardFocused;
+                bool focus = keyboardNavigation && label.IsKeyboardFocused;
                 descending = index == sortIndex && !descending; sortIndex = index; Draw(true);
                 if (focus) sortLabels[index]?.Focus();
             });
             fields.Add(label);
         }
         var head = Box(Cells(Columns, fields.ToArray(), 38), soft, 0, 0, true);
-        head.CornerRadius = new CornerRadius(9, 9, 0, 0); return head;
+        head.CornerRadius = new CornerRadius(12, 12, 0, 0); return head;
     }
     CheckBox? allCheck;
     Button? deepButton, clearButton;

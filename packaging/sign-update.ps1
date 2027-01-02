@@ -13,7 +13,7 @@ function Get-Asset([string]$name){
  $file=Get-Item -LiteralPath $path
  return [ordered]@{name=$name;size=[long]$file.Length;sha256=(Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash.ToLowerInvariant()}
 }
-$notes='群星联机工具箱 '+$version+' · Windows x64 预览版。支持环境指纹、多人报告、校验历史和联机昵称。请使用同版本重新校验。'
+$notes='群星联机工具箱 '+$version+' · 改进安装向导、主题切换和列表操作。更新失败时尝试恢复原程序。全机安装可能需要管理员确认或手动重装。请全队使用同版本重新校验。'
 $manifest=[ordered]@{schema=1;version=$version;tag="v$version";notes=$notes;portable=Get-Asset 'SMT-Portable-x64.exe';installer=Get-Asset 'SMT-Setup-x64.exe'}
 $json=$manifest | ConvertTo-Json -Depth 8 -Compress
 $payload=[Text.Encoding]::UTF8.GetBytes($json)

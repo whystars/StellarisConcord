@@ -13,12 +13,12 @@ public partial class Main
     {
         bool light = name == "日间";
         var example = new Grid { Height = 67, Margin = new Thickness(4) };
-        var band = new Border { Width = 23, HorizontalAlignment = HorizontalAlignment.Left, Background = ColorOf(light ? "DAE5F1" : "142338"), CornerRadius = new CornerRadius(5, 0, 0, 5) };
+        var band = new Border { Width = 23, HorizontalAlignment = HorizontalAlignment.Left, Background = ColorOf(light ? "E6DEDA" : "1C1C2B"), CornerRadius = new CornerRadius(5, 0, 0, 5) };
         example.Children.Add(band);
-        var sample = new Border { Background = ColorOf(light ? "F2F6FA" : "0B1727"), CornerRadius = new CornerRadius(0, 5, 5, 0), Margin = new Thickness(23, 0, 0, 0) };
+        var sample = new Border { Background = ColorOf(light ? "FAF8F6" : "161622"), CornerRadius = new CornerRadius(0, 5, 5, 0), Margin = new Thickness(23, 0, 0, 0) };
         example.Children.Add(sample);
         var image = new ImageBrush(Asset(light ? "day" : "night")) { Stretch = Stretch.Uniform, AlignmentX = AlignmentX.Right };
-        var preview = Box(new Border { Background = image, CornerRadius = new CornerRadius(4) }, ColorOf(light ? "E6F2F8" : "112942"), 0, 4);
+        var preview = Box(new Border { Background = image, CornerRadius = new CornerRadius(4) }, ColorOf(light ? "FFF0DB" : "302440"), 0, 4);
         preview.Margin = new Thickness(30, 7, 7, 28); example.Children.Add(preview);
         var bar = ColorOf(light ? "8AA2B8" : "7188A3");
         for (int j = 0; j < 2; j++) example.Children.Add(new Border
@@ -32,8 +32,8 @@ public partial class Main
         });
         if (name == "跟随系统")
         {
-            example.Children.Add(new Border { Background = ColorOf("DDE8EE"), Width = 61, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(5, 0, 0, 5) });
-            var split = I(IconName.Monitor, ColorOf("20405C"), 24); split.HorizontalAlignment = HorizontalAlignment.Left; example.Children.Add(M(split, 18));
+            example.Children.Add(new Border { Background = ColorOf("F1EAE5"), Width = 61, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(5, 0, 0, 5) });
+            var split = I(IconName.Monitor, ColorOf("58445D"), 24); split.HorizontalAlignment = HorizontalAlignment.Left; example.Children.Add(M(split, 18));
         }
         var b = B("", choose, "", tip: name);
         b.Height = 111; b.Padding = new Thickness(3); b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
@@ -62,7 +62,7 @@ public partial class Main
             void Themes()
             {
                 int current = themes.Children.Cast<UIElement>().TakeWhile(x => !x.IsKeyboardFocused).Count();
-                bool restore = themes.IsKeyboardFocusWithin;
+                bool restore = keyboardNavigation && themes.IsKeyboardFocusWithin;
                 themes.Children.Clear();
                 foreach (var value in new[] { "跟随系统", "日间", "夜间" })
                     themes.Children.Add(Miniature(value, theme == value, () => { if (theme == value) return; theme = value; Themes(); }));

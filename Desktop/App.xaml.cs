@@ -45,7 +45,7 @@ public record Prefs
 {
     public string Player { get; set; } = "";
     public string Library { get; set; } = "";
-    public string Theme { get; set; } = "夜间";
+    public string Theme { get; set; } = "跟随系统";
     public bool Blessings { get; set; } = true;
     public bool FoldFingerprint { get; set; }
     public bool AutoUpdate { get; set; } = true;
@@ -73,16 +73,41 @@ public partial class Main : Window
     TextBlock? status;
     bool compact => HeightNow < 710 || WidthNow < 1100;
     static readonly Brush Clear = Brushes.Transparent;
-    Brush bg = null!, panel = null!, line = null!, soft = null!, fg = null!, muted = null!, accent = null!, amber = null!, warm = null!, button = null!;
+    Brush positive = null!, bg = null!, panel = null!, line = null!, soft = null!, fg = null!, muted = null!, accent = null!, amber = null!, warm = null!, button = null!;
     static Brush ColorOf(string hex)
     {
         var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#" + hex)); b.Freeze(); return b;
     }
-    static bool SystemLight() => Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is not 0;
+    const string Personalize = @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+    static bool SystemLight() => Registry.GetValue(Personalize, "AppsUseLightTheme", 1) is not 0;
+    static bool TaskbarLight() => Registry.GetValue(Personalize, "SystemUsesLightTheme", 1) is not 0;
+
+    // Both tiles have their own opaque background. Optimize the shared
+    // caption/taskbar icon for the taskbar, independent of the app palette.
+    readonly Dictionary<string, BitmapFrame> windowIcons = [];
+    void SetWindowMark(bool lightTaskbar)
+    {
+        var name = lightTaskbar ? "smt" : "smt-night";
+        if (!windowIcons.TryGetValue(name, out var icon))
+            windowIcons[name] = icon = BitmapFrame.Create(
+                new Uri($"pack://application:,,,/SMT;component/Assets/{name}.ico"),
+                BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        if (Icon != icon) Icon = icon;
+    }
+
+    static ModifierKeys ModifiersFor(KeyEventArgs e)
+    {
+#if SMT_SMOKE
+        // Synthetic events must not inherit keys held in the foreground app.
+        if (e.InputSource is InputSource input) return input.Modifiers;
+#endif
+        return e.KeyboardDevice.Modifiers;
+    }
+
     public Main(ReleaseUpdates updates)
     {
         updater = updates;
-        Title = "SMT   ·   Stellaris Multiplayer Toolkit";
+        Title = "SMT   ·   群星联机工具箱";
         Width = Math.Min(1270, SystemParameters.WorkArea.Width);
         Height = Math.Min(830, SystemParameters.WorkArea.Height);
         MinWidth = Math.Min(890, Width); MinHeight = Math.Min(580, Height);
@@ -94,9 +119,6 @@ public partial class Main : Window
         RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
         TextOptions.SetTextRenderingMode(this, TextRenderingMode.Grayscale);
         WindowStyle = WindowStyle.SingleBorderWindow;
-        // WPF can resolve the frame nearest the OS caption and taskbar icon sizes.
-        Icon = BitmapFrame.Create(new Uri("pack://application:,,,/SMT;component/Assets/smt.ico"),
-            BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
         root.Children.Add(shell); Content = root; content.Style = (Style)FindResource("ReportList");
 #if SMT_SMOKE
         portable = true;
@@ -113,23 +135,26 @@ public partial class Main : Window
             history = new History(folder);
         }
         catch (Exception) { readOnly = true; }
+        SetWindowMark(TaskbarLight());
+        ConfigureInput();
         AllowDrop = true;
         DragOver += (_, e) => { e.Effects = inspectors.Count == 0 && e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; };
         Drop += async (_, e) => { if (inspectors.Count == 0 && e.Data.GetData(DataFormats.FileDrop) is string[] paths) await Import(paths); };
         PreviewKeyDown += async (_, e) =>
         {
             if (inspectors.Count != 0) return;
-            if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.F)
+            var modifiers = ModifiersFor(e);
+            if (modifiers == ModifierKeys.Control && e.Key == Key.F)
             {
                 if (multi && view != 2 && roster.Items.Count >= 2) { view = 2; selected = ""; query = ""; Draw(true); }
                 if (searchField != null) { e.Handled = true; searchField.Focus(); searchField.SelectAll(); }
                 return;
             }
-            if (Keyboard.Modifiers == ModifierKeys.None && e.Key == Key.F5 && !busy && !multi)
+            if (modifiers == ModifierKeys.None && e.Key == Key.F5 && !busy && !multi)
             { e.Handled = true; await Refresh(); return; }
-            if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.D1) { e.Handled = true; Switch(false); return; }
-            if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.D2) { e.Handled = true; Switch(true); return; }
-            if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.V && Keyboard.FocusedElement is not TextBox)
+            if (modifiers == ModifierKeys.Control && e.Key == Key.D1) { e.Handled = true; Switch(false); return; }
+            if (modifiers == ModifierKeys.Control && e.Key == Key.D2) { e.Handled = true; Switch(true); return; }
+            if (modifiers == ModifierKeys.Control && e.Key == Key.V && Keyboard.FocusedElement is not TextBox)
             { e.Handled = true; await PasteAny(); }
         };
         Loaded += async (_, _) =>
@@ -147,7 +172,7 @@ public partial class Main : Window
 #endif
         SizeChanged += (_, e) =>
         {
-            static (bool, bool, bool) Layout(Size s) => (s.Height < 710 || s.Width < 1100, s.Width < 850, s.Height < 600);
+            static (bool, bool, bool, bool, bool) Layout(Size s) => (s.Height < 710 || s.Width < 1100, s.Width < 850, s.Height < 600, s.Height < 640, s.Height < 740);
             if (IsLoaded && Layout(e.PreviousSize) != Layout(e.NewSize)) Draw();
         };
         StateChanged += (_, _) => { if (IsLoaded) Draw(); };
@@ -167,9 +192,9 @@ public partial class Main : Window
 
     void ApplySystemTheme()
     {
-        if (!IsLoaded || inspectors.Count != 0 || prefs.Theme != "跟随系统" || SystemLight() == day) return;
-        Theme();
-        Draw();
+        if (!IsLoaded) return;
+        if (inspectors.Count == 0 && WantsDay() != day) RefreshTheme();
+        else SetWindowMark(TaskbarLight());
     }
 
     string SettingsPath => Path.Combine(folder, "settings.json");
@@ -179,26 +204,29 @@ public partial class Main : Window
         try { File.WriteAllText(SettingsPath, JsonSerializer.Serialize(prefs)); readOnly = false; }
         catch { readOnly = true; Tell("无法写入设置，本次改动仅在当前会话生效"); }
     }
+    bool WantsDay() => prefs.Theme == "日间" || (prefs.Theme == "跟随系统" && SystemLight());
     void Theme()
     {
-        day = prefs.Theme == "日间" || (prefs.Theme == "跟随系统" && SystemLight());
+        day = WantsDay();
+        SetWindowMark(TaskbarLight());
         Brush C(string light, string dark) => ColorOf(day ? light : dark);
-        bg = C("F3F6FA", "0D1523"); panel = C("FFFFFF", "141F30"); line = C("DCE4EE", "253449");
-        soft = C("EBF1F7", "19273A"); fg = C("152C45", "ECF3FE"); muted = C("50647B", "A1B4CA");
-        accent = C("086E71", "6BE3D4"); amber = C("965005", "FFC381"); warm = C("FFF6E8", "2C2829");
-        button = C("FFFFFF", "1D3046"); nav = C("E6EEF5", "101D2E"); active = C("C8E9EA", "163B46");
-        dim = C("647990", "839AB4"); surface = C("E6F2F8", "112942"); rim = C("BDDCE7", "25536B");
-        selection = C("D0E3F6", "233B55"); selectInk = C("234F7F", "C0DCFF");
-        rowPick = C("E4EFFA", "20354C"); rowOver = C("F1F5FA", "1B2B3F");
-        rowPickOver = C("D9E9F8", "263F59");
+        bg = C("FAF8F6", "161622"); panel = C("FFFFFF", "20202F"); line = C("E5E0DE", "353445");
+        soft = C("F4F1EF", "2A293B"); fg = C("282438", "FAF5F3"); muted = C("635F70", "BCB8CD");
+        positive = C("10736A", "70D6C2");
+        accent = C("AB431C", "FFB681"); amber = C("8C4B08", "FFD480"); warm = C("FFF5E6", "382D2C");
+        button = C("FFFFFF", "323147"); nav = C("F2EEEC", "1C1C2B"); active = C("FFE4CE", "483035");
+        dim = C("756F81", "A49EB8"); surface = C("FFF0DB", "302440"); rim = C("ECD4BA", "59405B");
+        selection = C("FFE0C7", "493039"); selectInk = C("8B3411", "FFC39B");
+        rowPick = C("FFF2E7", "382C38"); rowOver = C("F7F5FA", "2B2A3F");
+        rowPickOver = C("FFE6D3", "48333B");
         var styles = Application.Current.Resources;
-        styles["HoverWash"] = C("0C203F64", "12ABC9F5");
-        styles["KeyInk"] = C("42679A", "A7C9F5");
-        styles["InputInk"] = C("58749A", "799BC2");
-        styles["CheckEdge"] = C("94ACC6", "57718C");
-        styles["TickFill"] = C("416C9F", "A8CAF1");
-        styles["TickInk"] = C("FFFFFF", "102337");
-        styles["TextSurface"] = C("FFFFFF", "192A40");
+        styles["HoverWash"] = C("142D174F", "18E8E3FF");
+        styles["KeyInk"] = C("924420", "FFBC8B");
+        styles["InputInk"] = C("A15E40", "DDAB8F");
+        styles["CheckEdge"] = C("ACA6B6", "77748E");
+        styles["TickFill"] = accent;
+        styles["TickInk"] = C("FFFFFF", "332030");
+        styles["TextSurface"] = panel;
         Background = bg; shell.Background = bg; Foreground = fg; MatchFrame();
     }
     void Tell(string text)
@@ -271,7 +299,7 @@ public partial class Main : Window
     Button B(string label, Action click, string kind = "", IconName icon = IconName.None, string? tip = null)
     {
         bool primary = kind == "primary", flat = kind is "plain" or "link" or "tab";
-        var color = primary ? (day ? Brushes.White : ColorOf("0B282D")) : kind switch
+        var color = primary ? (day ? Brushes.White : ColorOf("332030")) : kind switch
         {
             "link" => accent,
             "tab" => selectInk,

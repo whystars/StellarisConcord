@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Used only by the isolated launcher tests. No connections or release credentials.
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using SMT;
+
+sealed class TestFeed : HttpMessageHandler
+{
+    readonly string tag, folder;
+    readonly byte[] manifest, signature;
+    readonly List<Uri> attempts = [];
+    readonly bool badPackage;
+
+    TestFeed(string folder, string version, ECDsa key, string scenario)
+    {
+        this.folder = folder;
+        tag = "v" + version;
+        badPackage = scenario.EndsWith("-corrupt");
+        object Asset(string name)
+        {
+            using var file = File.OpenRead(Path.Combine(folder, name));
+            return new { name, size = file.Length, sha256 = Convert.ToHexStringLower(SHA256.HashData(file)) };
+        }
+        manifest = JsonSerializer.SerializeToUtf8Bytes(new {
+            schema = 1, version, tag, notes = "Isolated update",
+            portable = Asset("SMT-Portable-x64.exe"), installer = Asset("SMT-Setup-x64.exe")
+        });
+        var signed = key.SignData(manifest, HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
+        if (scenario.EndsWith("-unsigned")) signed[0] ^= 1;
+        signature = Encoding.ASCII.GetBytes(Convert.ToBase64String(signed));
+    }
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var uri = request.RequestUri!;
+        if (uri.AbsolutePath.EndsWith("/update.json")) return Respond(manifest);
+        if (uri.AbsolutePath.EndsWith("/update.sig")) return Respond(signature);
+        var file = uri.Segments[^1];
+        if (file is not ("SMT-Setup-x64.exe" or "SMT-Portable-x64.exe") ||
+            !uri.AbsolutePath.EndsWith("/" + tag + "/" + file))
+            throw new Exception("Unexpected test URL " + uri);
+        attempts.Add(uri);
+        if (attempts.Count == 1)
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+        byte[] package = File.ReadAllBytes(Path.Combine(folder, file));
+        if (badPackage) package[^1] ^= 1;
+        return Respond(package);
+    }
+
+    static Task<HttpResponseMessage> Respond(byte[] body) =>
+        Task.FromResult(new HttpResponseMessage { Content = new ByteArrayContent(body) });
+
+    public static async Task<UpdateAsset> Download(string folder, string version, string scenario, bool installed, string stage)
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var feed = new TestFeed(folder, version, key, scenario);
+        using var client = new HttpClient(feed);
+        var updates = new ReleaseUpdates(client, key.ExportSubjectPublicKeyInfoPem());
+        var check = await updates.ProbeAsync(UpdateSourceChoice.Automatic, "", installed);
+        if (scenario.EndsWith("-unsigned"))
+        {
+            if (check.Offer != null || check.Results.Any(r => r.State != RouteState.Error) || feed.attempts.Count != 0)
+                throw new Exception("Invalid signature accepted");
+            throw new InvalidDataException("Rejected unsigned test feed");
+        }
+        var offer = check.Offer ?? throw new Exception(check.Message);
+        var current = System.Diagnostics.FileVersionInfo.GetVersionInfo(Environment.ProcessPath!).ProductVersion!.Split('+')[0];
+        if (offer.Release.Version != version || !UpdateManifest.IsNewer(version, current))
+            throw new Exception("Incorrect update version");
+        var asset = installed ? offer.Release.Installer : offer.Release.Portable;
+        if (Path.GetFileName(stage) != asset.Name) throw new Exception("Wrong edition");
+        try { await updates.DownloadVerifiedAsync(offer, asset, stage); }
+        finally
+        {
+            if (feed.attempts.Count != (feed.badPackage ? offer.Packages.Count : 2) ||
+                !feed.attempts.SequenceEqual(offer.Packages.Take(feed.attempts.Count)) ||
+                feed.attempts.Select(a => a.Host).Distinct().Count() < 2)
+                throw new Exception("Expected a switch to another download source");
+        }
+        return asset;
+    }
+}

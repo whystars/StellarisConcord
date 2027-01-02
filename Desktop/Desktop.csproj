@@ -12,11 +12,14 @@
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <DebugType>embedded</DebugType>
+    <!-- Keep mapped file/line numbers without embedding checkout paths or local sources. -->
+    <EnableSourceLink>false</EnableSourceLink>
+    <EmbedUntrackedSources>false</EmbedUntrackedSources>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Local/Local.csproj"/>
     <Resource Include="Assets/*.png"/>
-    <Resource Include="Assets/smt.ico"/>
+    <Resource Include="Assets/smt.ico;Assets/smt-night.ico"/>
     <Resource Include="Fonts/NotoSansSC-Regular.otf"/>
     <EmbeddedResource Include="Fonts/NOTICE.txt" LogicalName="FontNotice.txt"/>
     <EmbeddedResource Include="Fonts/OFL.txt" LogicalName="FontLicense.txt"/>

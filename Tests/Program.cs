@@ -4,6 +4,26 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
+// Make a fresh synthetic profile once, then verify byte preservation in each native update case.
+if (args is ["--create-update-fixture", var sampleProfile])
+{
+    if (!Path.IsPathFullyQualified(sampleProfile) || Path.Exists(sampleProfile))
+        throw new IOException("Test profile requires a fresh directory.");
+    var db = new History(sampleProfile);
+    var scan = new Snapshot("测试玩家", "模拟播放集", "120", [new Mod("100", "归航")]);
+    db.SetPinned(db.Save(scan), true, scan.Time);
+    File.WriteAllText(Path.Combine(sampleProfile, "settings.json"), """{"Player":"测试玩家","Theme":"夜间"}""");
+    var backup = Directory.CreateDirectory(Path.Combine(sampleProfile, "NameBackups"));
+    File.WriteAllText(Path.Combine(backup.FullName, "20261201-100000-0000000.txt"), "name=\"Noob\"");
+    return;
+}
+
+if (args is ["--symbols", var desktopAssembly])
+{
+    PackageChecks.VerifySymbols(desktopAssembly);
+    return;
+}
+
 if (args is ["--package", var version, var fileName, ..] && args.Length is 3 or 4)
 {
     PackageChecks.Verify(version, fileName, args.Length == 4 ? args[3] : null);

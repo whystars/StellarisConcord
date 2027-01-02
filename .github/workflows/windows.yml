@@ -25,18 +25,16 @@ jobs:
           dotnet new globaljson --sdk-version 10.0.301 --roll-forward disable
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet restore SMT.slnx --locked-mode
-      - name: Build and test Windows packages
+      - name: Build both Windows packages and exercise install, update and rollback
         shell: pwsh
         run: |
-          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (Test-Path -LiteralPath $compiler) {
-            ./packaging/build.ps1 -Iscc $compiler
-          } else {
-            ./packaging/build.ps1 -SkipInstaller
+          $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (!(Test-Path -LiteralPath $compiler -PathType Leaf)) {
+            throw 'The full Windows build requires Inno Setup 6.6 or newer.'
           }
-      - name: Exercise launcher updates and rollback in isolated directories
-        shell: pwsh
-        run: ./Tests/update-handoff.ps1
+          ./packaging/build.ps1 -Iscc $compiler
+          ./Tests/installer.ps1 -Iscc $compiler
+          ./Tests/update-handoff.ps1 -Iscc $compiler
       - name: Render both themes with sample data and validate embedded glyphs
         shell: pwsh
         run: ./packaging/check-ui.ps1

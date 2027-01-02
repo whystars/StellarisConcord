@@ -184,7 +184,7 @@ public partial class Main
         var heading = Cells([-36, 2.1, 1.6, -135], [arrow, T(x.Name, 16, fg, true), T(x.Reason, 14, x.Reason == "查看记录" ? muted : amber), T(Exchange.SteamId(x.Id) ? x.Id : "", 13, muted, false, true)], 49, Clear);
         heading.MouseEnter += (_, _) => heading.Background = rowOver;
         heading.MouseLeave += (_, _) => heading.Background = Clear;
-        heading.ToolTip = x.Name + "　" + x.Reason; Click(heading, () => ActivateIssue(x.Id, heading.IsKeyboardFocused));
+        heading.ToolTip = x.Name + "　" + x.Reason; Click(heading, () => ActivateIssue(x.Id, keyboardNavigation && heading.IsKeyboardFocused));
         stack.Children.Add(heading);
         if (open)
         {
@@ -226,7 +226,8 @@ public partial class Main
             var tips = Para(text, amber);
             var action = Sides(tips, tools); stack.Children.Add(M(action, 13, 8, 6, 8));
         }
-        var card = Box(stack, panel, 0, 8, true); card.Margin = new Thickness(0, 0, 0, 9);
+        var card = Box(stack, panel, 0, 13, true);
+        if (open) card.BorderBrush = rim; card.Margin = new Thickness(0, 0, 0, 9);
         host.Tag = heading;
         host.Child = card;
     }

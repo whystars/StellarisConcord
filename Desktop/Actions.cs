@@ -69,7 +69,7 @@ public partial class Main
         Tell(note);
         if (history != null)
             try { await Task.Run(() => history.Save(snapshot)); }
-            catch (Exception e) { Tell("已完成校验，历史保存失败 · " + e.Message); }
+            catch (Exception e) { Tell($"{note} · 本次未保存。{HistoryError(e)}"); }
     }
 
     void DeepOptions()

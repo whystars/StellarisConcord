@@ -20,6 +20,7 @@ try {
         "#define SMT_NUMBERS $numbers", ('#define SMT_VERSION "' + $version + '"')
     )
     Invoke-SmtDotnet publish Desktop -c Release -r win-x64 --self-contained false --no-restore -o artifacts\smt\app
+    Invoke-SmtDotnet run --project Tests -c Release --no-build -- --symbols "Desktop\bin\Release\net10.0-windows\win-x64\SMT.dll"
     $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
     $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
     if (-not $vs) { throw "MSVC x64 build tools are required." }
@@ -37,7 +38,7 @@ try {
                 $Iscc = @($systemIscc, "artifacts\compiler\tools\ISCC.exe") |
                     Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
             }
-            if (-not $Iscc) { throw "Specify Inno Setup 6 with -Iscc or build only the portable app with -SkipInstaller." }
+            if (-not $Iscc) { throw "Specify Inno Setup 6.6 or newer with -Iscc or build only the portable app with -SkipInstaller." }
         }
         $innerSetup = New-Item -ItemType Directory -Path 'artifacts\smt\installer' -Force
         & $Iscc /Qp "/DSmtVersion=$version" ("/O"+$innerSetup.FullName) packaging\setup.iss

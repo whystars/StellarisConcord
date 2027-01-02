@@ -1,19 +1,26 @@
-<p align="center"><img src="Desktop/Assets/icon.png" width="84" height="84" alt="SMT"></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Desktop/Assets/logo-night.png">
+    <img src="Desktop/Assets/icon.png" width="84" height="84" alt="SMT">
+  </picture>
+</p>
 <h1 align="center">SMT · 群星联机工具箱</h1>
 <p align="center">Stellaris Multiplayer Toolkit</p>
 <p align="center">
-  <img src="https://img.shields.io/badge/build-0.2.0--beta.1-24697b" alt="0.2.0-beta.1">
+  <img src="https://img.shields.io/badge/preview-0.2.0--beta.1-24697b" alt="0.2.0-beta.1">
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0669ad" alt="Windows 10 / 11 x64">
   <a href="https://dotnet.microsoft.com/download/dotnet/10.0"><img src="https://img.shields.io/badge/.NET_Desktop_Runtime-10_x64-512bd4" alt=".NET Desktop Runtime 10 x64"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-3e5766" alt="GPL-3.0-only"></a>
 </p>
 <p align="center"><a href="README.en.md">English</a> · <a href="VALIDATION.md">验证记录</a> · <a href="DEVELOPMENT_PLAN.md">开发计划</a> · <a href="https://github.com/whystars/StellarisMultiplayerToolkit/issues/new/choose">反馈</a></p>
 
-在启动《群星》前与队友比对环境指纹。指纹不同时，逐人核对 Mod 版本、Steam 安装批次和加载顺序，找到需要复查的项目。房主和普通玩家可以使用同一套流程。
+联机前先互发环境指纹。如果指纹不同，导入全队报告，就能核对哪些人启用了不同的 Mod、谁的创意工坊版本可能落后，或哪些文件受加载顺序影响。房主也可以是需要更新的人。
 
-**[v0.2.0-beta.1 公开预览版](https://github.com/whystars/StellarisMultiplayerToolkit/releases/tag/v0.2.0-beta.1)**　[下载便携版](https://github.com/whystars/StellarisMultiplayerToolkit/releases/download/v0.2.0-beta.1/SMT-Portable-x64.exe) · [下载安装版](https://github.com/whystars/StellarisMultiplayerToolkit/releases/download/v0.2.0-beta.1/SMT-Setup-x64.exe) · [校验值](https://github.com/whystars/StellarisMultiplayerToolkit/releases/download/v0.2.0-beta.1/SHA256SUMS.txt) · [完整源码](https://github.com/whystars/StellarisMultiplayerToolkit/releases/download/v0.2.0-beta.1/SMT-0.2.0-beta.1-source.zip)
+**[v0.2.0-beta.1 公开预览版](https://github.com/whystars/StellarisMultiplayerToolkit/releases/tag/v0.2.0-beta.1)**　[下载安装版](https://github.com/whystars/StellarisMultiplayerToolkit/releases/download/v0.2.0-beta.1/SMT-Setup-x64.exe) · [下载便携版](https://github.com/whystars/StellarisMultiplayerToolkit/releases/download/v0.2.0-beta.1/SMT-Portable-x64.exe) · [校验值](https://github.com/whystars/StellarisMultiplayerToolkit/releases/download/v0.2.0-beta.1/SHA256SUMS.txt) · [完整源码](https://github.com/whystars/StellarisMultiplayerToolkit/releases/download/v0.2.0-beta.1/SMT-0.2.0-beta.1-source.zip)
 
 请全队使用同一版本重新校验。首次使用可参考[预览版试用流程](docs/PREVIEW.md)。更新清单由维护者签名，两个 EXE 均未使用 Windows Authenticode 签名。
+
+> **下载的是 beta.1**，安装版仅为当前用户安装。以下截图和说明对应 [beta.2 候选版](docs/releases/v0.2.0-beta.2.md)，安装向导和界面已有变化。
 
 ## 运行环境
 
@@ -21,19 +28,31 @@
 
 | 程序 | 用法 | 数据位置 |
 |---|---|---|
+| `SMT-Setup-x64.exe` | 新装默认面向所有用户，目录为 `%ProgramFiles%\SMT`。选择「仅为我安装」时默认使用 `%LOCALAPPDATA%\Programs\SMT` | `%LOCALAPPDATA%\SMT` |
 | `SMT-Portable-x64.exe` | 放在可写目录，双击运行。分享程序时只发这个 EXE | EXE 旁的 `Data\SMT` |
-| `SMT-Setup-x64.exe` | 安装到当前用户，从开始菜单启动 | `%LOCALAPPDATA%\SMT` |
+
+安装向导跟随 Windows 明暗主题，提供简体中文和英文。可勾选「创建桌面快捷方式」，完成页可立即启动。从 beta.1 通过「软件更新」升级时沿用当前用户目录。新装选择「为所有用户安装」时，按 Windows 提示确认管理员权限。
+
+首次运行跟随 Windows 应用主题。点左侧「设置」可选日间、夜间或跟随系统，点顶部日月图标可直接切换。已保存的主题会保留。关闭 Windows 动画效果后，星球跟随、页面切换和弹窗动效会一起停用。点击左上角 SMT 图标可查看版本、快捷键和许可。
 
 ## 和队友核对
 
 1. 打开「本机校验」。工具会核对启动器播放集和实际加载清单。两者冲突时可选择一份生成报告，解决冲突后再计算环境指纹。
 2. 点「复制指纹」，把完整内容发给队友。对方按 Ctrl+V 即可核对。首页只显示前 16 位，工具会核对算法标识、Steam Build 和完整指纹。
 3. 有差异或缺少证据时，点「分享报告」。复制 `SMT1:` 开头的文本，或发送 `.smt` 文件。进入「多人对比」，加入本机并粘贴或拖入其他玩家的报告。
-4. 点开差异项，核对每个人的版本、安装批次和时间。按玩家复制处理清单。通过 Steam 手动处理后按 F5 复查，再导入该玩家的新报告。
+4. 点开差异项，核对每个人的版本、安装批次和时间。点「复制建议」发给相关玩家。由玩家在 Steam 里检查下载，必要时重新订阅，再按 F5 复查并发回新报告。
 
-![本机校验，模拟数据](docs/images/local.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/local.png">
+  <img src="docs/images/local-light.png" alt="本机校验与环境指纹，使用模拟数据">
+</picture>
 
-![多人对比，模拟数据](docs/images/comparison.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/comparison.png">
+  <img src="docs/images/comparison-light.png" alt="四人示例中，一位玩家的安装批次和生效内容与其余三人不同">
+</picture>
+
+上图中四人都显示 4.6.2，林深的安装批次和生效内容却与另三人不同。可以先请林深检查创意工坊下载，再交换指纹。默认按多数人的配置给出建议，遇到平票需人工核对。
 
 ### 优先看哪些差异
 
@@ -48,7 +67,7 @@
 
 环境指纹每次重读清单内生效的文件。深度校验则覆盖整个 Mod，允许复用本机缓存。两种结果用途不同。报告只附带数量和摘要，文件路径与内容留在本机。大列表建议分享 `.smt` 文件，避免群聊截断。
 
-多数配置只作为推测。安装批次号不能直接比较大小，房主也可能尚未更新。要核对某个 Mod 的完整文件，可勾选后使用「深度校验」。怀疑缓存漏掉改动时勾选「强制完整复核」。
+安装批次号不能直接比较大小，判断新旧还要看更新时间。要核对某个 Mod 的完整文件，可勾选后使用「深度校验」。怀疑缓存漏掉改动时勾选「强制完整复核」。
 
 环境指纹采用游戏校验清单与同路径覆盖规则，仍需真实跨机验证。进房以游戏结果为准。实验依据和限制见[配对验证](research/ChecksumLab/README.md)。
 
@@ -92,24 +111,24 @@
 默认在启动 8 秒后检查一次，之后每 6 小时检查一次。可在侧栏「软件更新」关闭自动检查。检查更新只请求发布清单和签名，不上传玩家报告。
 
 - 自动模式同时访问 GitHub、gh-proxy.com 和 ghproxy.net。选择通过签名验证的最新版本，同版本优先用响应快的线路。也可以固定其中一条线路，或填写[自定义 HTTPS 镜像](docs/RELEASE_PLAN.md#线路约定)。
-- 侧栏显示「发现新版本」时，点开查看变更和包大小。选择「下载并重启」后会下载对应的安装版或便携版。下载期间可取消，自动模式下下载失败会换线。
+- 侧栏显示「发现新版本」或「有新版本」时，点开查看变更和包大小。选择「下载并重启」后会下载对应的安装版或便携版。下载期间可取消，自动模式下下载失败会换线。
 - 「未找到发布清单」表示线路没有返回清单。可切换到自动模式后重试。连接超时、缺少签名、校验失败会单独列出。只有通过签名、大小和 SHA-256 校验的更新包才会启动。
 
-![软件更新，模拟发布与线路状态](docs/images/updates.png)
+全机安装的更新可能需要管理员确认。若新版首次启动失败且无法自动写回原程序，请保留提示中的备份，用原版本安装包选择相同范围和目录覆盖安装。个人设置和历史保存在独立的数据目录。
+
+![软件更新示例，版本与线路状态均为模拟](docs/images/updates.png)
 
 ## 构建与测试
 
-Windows 下安装 .NET 10 SDK 和 PowerShell 7。完整打包还需 Visual Studio C++ x64 构建工具、Windows SDK、Inno Setup 6。仓库已包含图像和字体。
+完整构建需要 Windows x64、PowerShell 7.4 以上、.NET 10 SDK、MSVC x64、Windows SDK 和 Inno Setup 6.6 以上。构建脚本按锁文件还原依赖并运行核心与指纹测试。从仓库根目录执行，按本机安装位置调整编译器路径。
 
 ```powershell
-dotnet restore SMT.slnx --locked-mode
-dotnet build SMT.slnx -c Release --no-restore
-dotnet run --project Tests -c Release --no-build
-dotnet run --project research/ChecksumLab -c Release --no-build -- --self-test
+$iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+.\packaging\build.ps1 -Iscc $iscc
+.\Tests\installer.ps1 -Iscc $iscc
+.\Tests\update-handoff.ps1 -Iscc $iscc
 .\packaging\check-ui.ps1
 .\packaging\check-desktop.ps1
-.\Tests\update-handoff.ps1
-.\packaging\build.ps1
 ```
 
 包输出到 `artifacts\releases\<版本>`。仅生成便携版可加 `-SkipInstaller`。如需重绘图像，用安装了 Pillow、NumPy、SciPy 的 Python 运行 `python tools/artwork/art.py`。详见[打包流程](docs/RELEASE_PLAN.md)。

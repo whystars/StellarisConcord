@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using System.Diagnostics;
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
 using System.Runtime.InteropServices;
 
 namespace SMT;
@@ -29,6 +31,31 @@ internal static class PackageChecks
         var bytes = new byte[SizeofResource(module, handle)];
         Marshal.Copy(address, bytes, 0, bytes.Length);
         return bytes;
+    }
+
+    public static void VerifySymbols(string desktopAssembly)
+    {
+        // Inspect the compressed debug data. Searching the EXE for plain text misses Source Link.
+        using var file = File.OpenRead(desktopAssembly);
+        using var pe = new PEReader(file);
+        var entry = pe.ReadDebugDirectory().Single(x => x.Type == DebugDirectoryEntryType.EmbeddedPortablePdb);
+        using var pdb = pe.ReadEmbeddedPortablePdbDebugDirectoryData(entry);
+        var reader = pdb.GetMetadataReader();
+        foreach (var handle in reader.Documents)
+        {
+            var name = reader.GetString(reader.GetDocument(handle).Name).Replace('\\', '/');
+            if (!name.StartsWith("/_/", StringComparison.Ordinal))
+                throw new InvalidDataException("Unmapped document path in embedded symbols.");
+        }
+        var sourceLink = new Guid("cc110556-a091-4d38-9fec-25ab9a351a6a");
+        var embeddedSource = new Guid("0e8a571b-6926-466e-b4ad-8ab04611f5fe");
+        foreach (var handle in reader.CustomDebugInformation)
+        {
+            var kind = reader.GetGuid(reader.GetCustomDebugInformation(handle).Kind);
+            if (kind == sourceLink || kind == embeddedSource)
+                throw new InvalidDataException("Remove checkout mappings and embedded source from the desktop package.");
+        }
+        Console.WriteLine("PASS embedded symbols contain mapped document names without Source Link or local sources");
     }
 
     public static void Verify(string version, string package, string? payload)

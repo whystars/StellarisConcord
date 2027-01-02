@@ -22,7 +22,7 @@ try {
     }
     $report = Get-Content -LiteralPath (Join-Path $dir 'smoke.txt') -Encoding UTF8
     $report
-    foreach ($screen in 'local','states','verify','details','settings','nickname','local-light','states-light',
+    foreach ($screen in 'local','planet-hover','list-end','states','verify','details','settings','nickname','local-light','states-light',
         'day-settings','updates','download-light','updates-small','search','example-history','history-changes','history-small','nickname-small','empty','demo','player','comparison-light','comparison',
         'view1','view2','small','small-local','small-settings','highdpi','same-batch','stress','long-list',
         'dpi-light-100','dpi-light-125','dpi-light-150','dpi-dark-100','dpi-dark-125','dpi-dark-150','narrow-filter') {
@@ -30,7 +30,7 @@ try {
             throw "UI report missing: $screen"
         }
     }
-    foreach ($test in '4 player import','virtual selection','system theme','1000 multiplayer entries') {
+    foreach ($test in 'window icon decoded','first-run theme','read-only history','list fades','4 player import','virtual selection','system theme','1000 multiplayer entries') {
         if (-not ($report -match "^PASS $test")) { throw "UI flow not verified: $test" }
     }
 } finally {

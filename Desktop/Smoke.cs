@@ -139,11 +139,44 @@ public partial class Main
         finally{temp.Delete(true);}
         DemoEnvironment();
         Width=1250;Height=795;
-        Draw(true);Shot("local");
-        if (Icon is not BitmapFrame frame || frame.Decoder?.Frames.Count!=20 ||
-            !frame.Decoder.Frames.Any(f=>f.PixelWidth==20) || !frame.Decoder.Frames.Any(f=>f.PixelWidth==256))
-            throw new Exception("The multi-size icon resource is missing.");
-        stdout.Add("PASS window icon decoded all 20 frames (16 to 256px)");
+        Draw(true);ArrangeSample();UpdateListFade();Shot("local");
+        await TestMotion(Shot,stdout);
+        foreach (bool lightTaskbar in new[] { true, false })
+        {
+            SetWindowMark(lightTaskbar);
+            var (top, bottom) = lightTaskbar ? (72, 50) : (82, 62);
+            if (Icon is not BitmapFrame frame || frame.Decoder?.Frames.Count!=20 ||
+                !frame.Decoder.Frames.Any(f=>f.PixelWidth==20) || !frame.Decoder.Frames.Any(f=>f.PixelWidth==256))
+                throw new Exception("The multi-size icon resource is missing.");
+            foreach (var source in frame.Decoder.Frames)
+            {
+                var icon = new FormatConvertedBitmap(source, PixelFormats.Pbgra32, null, 0);
+                var pixels = new byte[icon.PixelWidth * icon.PixelHeight * 4];
+                icon.CopyPixels(pixels, icon.PixelWidth * 4, 0);
+                int edges = 0, highlights = 0;
+                for (int i = 0; i < pixels.Length; i += 4)
+                {
+                    var alpha = pixels[i+3];
+                    bool Matches(Color color) =>
+                        Math.Abs(pixels[i] - color.B * alpha / 255d) <= 1 &&
+                        Math.Abs(pixels[i+1] - color.G * alpha / 255d) <= 1 &&
+                        Math.Abs(pixels[i+2] - color.R * alpha / 255d) <= 1;
+                    if (alpha is > 0 and < 255)
+                    {
+                        edges++;
+                        int row = i / 4 / icon.PixelWidth;
+                        byte gray = (byte)Math.Round(top + (bottom - top) * row / (icon.PixelHeight - 1d));
+                        var tile = Color.FromRgb(gray, gray, (byte)(gray + 6));
+                        if (!Matches(tile)) throw new Exception($"Fringe on icon corner at {icon.PixelWidth}px");
+                    }
+                    if (alpha == 255 && Matches(Colors.White)) highlights++;
+                }
+                if (edges == 0 || highlights == 0 || pixels[3] != 0 || pixels[icon.PixelWidth / 2 * 4 + 3] != 255)
+                    throw new Exception($"Missing star, tile or corner transparency at {icon.PixelWidth}px");
+            }
+        }
+        SetWindowMark(TaskbarLight());
+        stdout.Add("PASS window icon decoded all 20 frames (16 to 256px), white star and clean corners on both graphite tiles");
         async Task TestSelection(bool light)
         {
             var row=Children(content).OfType<CheckBox>().First();
@@ -208,7 +241,7 @@ public partial class Main
         SetMode(oldTheme);stdout.Add("PASS theme controls, panel dismissal");
         await CheckUpdateSchedule();
         stdout.Add("PASS update schedule, opt-out, manual route, missing manifest");
-        var preview = new VerifiedUpdate("0.2.0-beta.2","v0.2.0-beta.2","优化多人对比的差异提示，修复下载中断后无法切换线路的问题。",
+        var preview = new VerifiedUpdate("0.2.0-beta.3","v0.2.0-beta.3","演示数据 · 此版本和线路状态仅用于预览更新流程。",
             new("SMT-Portable-x64.exe",11980288,""), new("SMT-Setup-x64.exe",11100672,""));
         var feeds = ReleaseUpdates.BuiltIns;
         updateTime = "12-19 21:08";
@@ -248,6 +281,21 @@ public partial class Main
         history.Save(other with{Time=a.Time.AddDays(-1), Player=a.Player});
         history.SetPinned(history.List().First().Id,true);
         history.Save(a);
+        var database = Path.Combine(historyFixture.FullName, "history.db");
+        var attributes = File.GetAttributes(database);
+        var beforeReadOnly = message;
+        try
+        {
+            File.SetAttributes(database, attributes | FileAttributes.ReadOnly);
+            await Record("校验完成");
+            if (!CanUse || local?.Data != a || !message.Contains("历史记录只读") || message.Contains("SQLite"))
+                throw new Exception("Read-only history must keep the fingerprint and explain the failed save: " + message);
+        }
+        finally { File.SetAttributes(database, attributes); }
+        await Record("校验完成");
+        if (message != "校验完成") throw new Exception("History did not recover after write access was restored");
+        Tell(beforeReadOnly);
+        stdout.Add("PASS read-only history keeps fingerprint and retries saving after access returns");
         Button ActionButton(string name, int index=0) => Children(root.Children[^1]).OfType<Button>()
             .Where(x=>System.Windows.Automation.AutomationProperties.GetName(x)==name).ElementAt(index);
         void Click(string name, int index=0) => ActionButton(name,index).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

@@ -10,6 +10,14 @@ public partial class Main
     bool openingHistory;
     Action? refreshOpenHistory;
 
+    static string HistoryError(Exception error) => error switch
+    {
+        Microsoft.Data.Sqlite.SqliteException { SqliteErrorCode: SQLitePCL.raw.SQLITE_READONLY }
+            => "历史记录只读，请检查数据目录和 history.db 的写入权限。",
+        UnauthorizedAccessException => "无法访问历史记录，请检查数据目录的权限。",
+        _ => error.Message
+    };
+
     async Task ShowHistory()
     {
         if (history is not { } db) { Tell("本机历史目录不可用"); return; }
@@ -44,7 +52,7 @@ public partial class Main
                         }
                         if (w.Frame.Continue) { Render(); p.BringIntoView(new Rect(0, 0, 1, 1)); }
                     }
-                    catch (Exception e) { note = ""; p.Children.Insert(0, Para(e.Message, amber)); }
+                    catch (Exception e) { note = ""; p.Children.Insert(0, Para(HistoryError(e), amber)); }
                     finally { p.IsEnabled = true; }
                 }
 
@@ -144,7 +152,7 @@ public partial class Main
                 Render();
             }, 810);
         }
-        catch (Exception e) { Tell("无法读取历史 · " + e.Message); }
+        catch (Exception e) { Tell("无法读取历史 · " + HistoryError(e)); }
         finally { refreshOpenHistory = null; openingHistory = false; }
     }
 

@@ -83,7 +83,9 @@ public partial class Main
         {
             if (content.ItemContainerGenerator.ItemFromContainer(host) is not Line item ||
                 (item.Id != prior && item.Id != id)) continue;
+            double before = host.ActualHeight;
             item.Bind(host);
+            if (host.Child is FrameworkElement card) ResizeCard(card, before);
             if (item.Id == id) target = host.Tag as FrameworkElement;
         }
         if (target == null) return;
@@ -120,7 +122,7 @@ public partial class Main
         {
             bool picked = chosen.Contains(mod.Id);
             check.IsChecked = picked;
-            bool over = row.IsMouseOver || row.IsKeyboardFocused;
+            bool over = row.IsMouseOver || (keyboardNavigation && row.IsKeyboardFocused);
             row.Background = picked ? (over ? rowPickOver : rowPick) :
                 mod.Warning != "" ? warm : over ? rowOver : panel;
         }
@@ -140,7 +142,7 @@ public partial class Main
         row.FocusVisualStyle = (Style)Application.Current.FindResource("KeyFocus");
         row.KeyDown += (_, e) =>
         {
-            if (Keyboard.Modifiers != ModifierKeys.None) return;
+            if (ModifiersFor(e) != ModifierKeys.None) return;
             if (e.Key == Key.Enter) { e.Handled = true; Details(mod); return; }
             if (e.Key == Key.Space) { e.Handled = true; if (!e.IsRepeat) Select(!chosen.Contains(mod.Id)); return; }
             if (e.Key is not (Key.Up or Key.Down or Key.Home or Key.End or Key.PageDown or Key.PageUp)) return;
@@ -167,9 +169,9 @@ public partial class Main
             title.ToolTip = mod.Name + "   ·   " + mod.Id;
             version.ToolTip = version.Text = Val(mod.Version, "—");
             updated.ToolTip = updated.Text = mod.Updated == 0 ? "—" : DateTimeOffset.FromUnixTimeSeconds(mod.Updated).ToLocalTime().ToString("MM-dd  HH:mm");
-            statusText.Foreground = mod.Warning != "" ? amber : mod.Hash != "" ? accent : muted;
+            statusText.Foreground = mod.Warning != "" ? amber : mod.Hash != "" ? positive : muted;
             tag.ToolTip = statusText.Text = mod.Warning != "" ? mod.Warning : mod.Hash != "" ? "已深度校验" : mod.Local ? "本地 Mod" : "正常";
-            dot.Background = mod.Warning != "" ? amber : mod.Local ? dim : accent;
+            dot.Background = mod.Warning != "" ? amber : mod.Local ? dim : positive;
             System.Windows.Automation.AutomationProperties.SetName(row, $"{number.Text}  {mod.Name}  {statusText.Text}");
             System.Windows.Automation.AutomationProperties.SetName(check, "选择 " + mod.Name);
             Sync();

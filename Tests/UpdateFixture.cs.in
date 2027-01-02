@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Headless payload compiled only inside the isolated handoff test.
 using SMT;
-using System.Security.Cryptography;
 
 var root = Environment.GetEnvironmentVariable("SMT_FIXTURE_ROOT");
 if (root == null || !File.Exists(Path.Combine(root, "test-only.txt"))) return 9;
@@ -14,16 +13,29 @@ try
     // The actual setup bootstrapper invokes this stand-in for Inno Setup.
     if (Path.GetFileName(Environment.ProcessPath) == "SMT-Setup.exe")
     {
-        if (!installed || !args.SequenceEqual(new[]{"/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART",
+        var scope = scenario.StartsWith("installed-machine-") ? "/ALLUSERS" : "/CURRENTUSER";
+        if (!installed || !args.SequenceEqual(new[]{scope, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART",
             "/NOCLOSEAPPLICATIONS", "/DIR=" + root})) throw new Exception("Unexpected setup arguments");
         Mark("setup-ran");
         if (scenario.EndsWith("-setup-failure")) return 1;
         File.Copy(Path.Combine(root, "next.exe"), payload, true);
+        File.Copy(Path.Combine(root, "next-launcher.exe"), Path.Combine(root, "SMTLauncher.exe"), true);
+        // A failed install can have already replaced the application.
+        if (scenario.EndsWith("-partial-install"))
+        {
+            File.Delete(Path.Combine(root, "SMTLauncher.exe"));
+            return 1;
+        }
         return 0;
     }
+    var (portable, folder) = AppStorage.Resolve(AppContext.BaseDirectory, Path.Combine(root, "Data"),
+        Environment.GetEnvironmentVariable("SMT_PORTABLE_DATA"));
+    if (portable == installed || !folder.Equals(Path.Combine(root, "Data", "SMT"), StringComparison.OrdinalIgnoreCase))
+        throw new Exception("Storage scope changed");
+
     if (Environment.GetEnvironmentVariable("SMT_UPDATE_ROLLBACK") == "1")
     {
-        Mark("restored");
+        Mark("restored", Environment.ProcessPath!);
         return 0;
     }
     if (Environment.GetEnvironmentVariable("SMT_UPDATE_READY") != null)
@@ -31,17 +43,31 @@ try
         Mark("restart-attempted");
         if (scenario.EndsWith("-startup-failure")) return 1;
         if (!UpdateHandoff.ConfirmReady()) throw new Exception("Missing ready event");
-        Mark("ready");
+        Mark("ready", Environment.ProcessPath!);
         return 0;
     }
-    var stage = Path.Combine(root,"Data","SMT","Updates", installed ? "SMT-Setup-x64.exe" : "SMT-Portable-x64.exe");
-    var data = File.ReadAllBytes(stage);
-    string hash = Convert.ToHexStringLower(SHA256.HashData(data));
-    if (scenario.EndsWith("-changed")) hash = new string('0',64);
+    var stage = Path.Combine(folder, "Updates", installed ? "SMT-Setup-x64.exe" : "SMT-Portable-x64.exe");
+    UpdateAsset asset;
+    try
+    {
+        asset = await TestFeed.Download(Environment.GetEnvironmentVariable("SMT_FIXTURE_FEED")!,
+            Environment.GetEnvironmentVariable("SMT_FIXTURE_VERSION")!, scenario, installed, stage);
+    }
+    catch (InvalidDataException) when (scenario.EndsWith("-corrupt") || scenario.EndsWith("-unsigned"))
+    {
+        Mark("rejected");
+        return 0;
+    }
+    Mark("downloaded");
+    if (scenario.EndsWith("-changed"))
+    {
+        using var changed = File.OpenWrite(stage);
+        changed.WriteByte(0);
+    }
     if (scenario.EndsWith("-refused")) Environment.SetEnvironmentVariable("SMT_LAUNCHER_PATH", "wrong");
     try
     {
-        await UpdateHandoff.StartAsync(stage,data.Length,hash,()=>Mark("verified"), CancellationToken.None);
+        await UpdateHandoff.StartAsync(stage,asset.Size,asset.Sha256,()=>Mark("verified"), CancellationToken.None);
         Mark("accepted");
     }
     catch (InvalidDataException) when (scenario.EndsWith("-changed")) { Mark("rejected"); }

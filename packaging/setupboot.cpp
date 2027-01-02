@@ -5,6 +5,7 @@
 #include <windows.h>
 #include <objbase.h>
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -22,6 +23,34 @@ struct Workspace {
         if (!folder.empty()) RemoveDirectoryW(folder.c_str());
     }
 };
+// A cancelled installer can leave either executable untouched or replaced.
+// Do not require write access when the original bytes are already present.
+static bool sameContents(const fs::path& original, const fs::path& current) {
+    std::ifstream a(original, std::ios::binary), b(current, std::ios::binary);
+    if (!a || !b) return false;
+    std::vector<char> left(65536), right(65536);
+    do {
+        a.read(left.data(), left.size());
+        b.read(right.data(), right.size());
+        if (a.bad() || b.bad() || a.gcount() != b.gcount() ||
+            !std::equal(left.begin(), left.begin() + a.gcount(), right.begin())) return false;
+    } while (a && b);
+    return a.eof() && b.eof();
+}
+
+static bool restoreOriginal(const fs::path& original, const fs::path& current, const std::wstring& id) {
+    if (sameContents(original, current)) return true;
+    // Stage beside the destination so an interrupted copy cannot truncate it.
+    auto staged = current;
+    staged += L"." + id + L".restore";
+    if (!CopyFileW(original.c_str(), staged.c_str(), TRUE)) return false;
+    if (!MoveFileExW(staged.c_str(), current.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+        DeleteFileW(staged.c_str());
+        return false;
+    }
+    return sameContents(original, current);
+}
+
 int WINAPI wWinMain(HINSTANCE app,HINSTANCE,LPWSTR args,int show) try {
     auto r=FindResourceW(app,MAKEINTRESOURCE(101),RT_RCDATA);
     auto bytes=r?LockResource(LoadResource(app,r)):nullptr;
@@ -82,17 +111,20 @@ int WINAPI wWinMain(HINSTANCE app,HINSTANCE,LPWSTR args,int show) try {
     wchar_t oldTemp[32768]{}, oldTmp[32768]{};
     GetEnvironmentVariableW(L"TEMP", oldTemp, 32768);
     GetEnvironmentVariableW(L"TMP", oldTmp, 32768);
-    int status = runSetup(L"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOCLOSEAPPLICATIONS /DIR=\"" +
+    // Preserve the original install scope, including beta.1 per-user installs.
+    const bool machine = fs::is_regular_file(session.directory/L"machine.mode");
+    const std::wstring scope = machine ? L"/ALLUSERS" : L"/CURRENTUSER";
+    int status = runSetup(scope + L" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOCLOSEAPPLICATIONS /DIR=\"" +
                           session.directory.wstring() + L"\"");
     SetEnvironmentVariableW(L"TEMP", oldTemp);
     SetEnvironmentVariableW(L"TMP", oldTmp);
     auto result = status == 0 ? session.restart() : UpdateSession::Start::Failed;
     if (result == UpdateSession::Start::Failed) {
-        // Inno Setup rolls back a failed install. Also restore both executable
-        // files if setup succeeded but the new process exited before startup.
-        if (status == 0 && (!CopyFileW(oldApp.c_str(), appFile.c_str(), FALSE) ||
-                           !CopyFileW(oldLauncher.c_str(), session.launcher.c_str(), FALSE))) {
-            auto note = L"请重新运行安装程序。原程序备份位于 " + work.folder.wstring();
+        if (!restoreOriginal(oldApp, appFile, session.id) ||
+            !restoreOriginal(oldLauncher, session.launcher, session.id)) {
+            std::wstring note = L"无法确认原版本已恢复。请保留下方备份，使用原版本的安装包覆盖安装到原目录。";
+            if (machine) note += L"选择“为所有用户安装”，并按 Windows 提示确认管理员权限。";
+            note += L"\n\n安装目录：" + session.directory.wstring() + L"\n备份目录：" + work.folder.wstring();
             MessageBoxW(nullptr, note.c_str(), L"SMT", MB_ICONERROR);
             return 1;
         }

@@ -1,15 +1,38 @@
-﻿[Setup]
+﻿#if VER < 0x06060000
+  #error SMT requires Inno Setup 6.6 or newer for the system theme.
+#endif
+
+#define TitleZh "群星联机工具箱"
+#define TitleEn "Stellaris Multiplayer Toolkit"
+
+[Setup]
 AppId=StellarisMultiplayerToolkit
-AppName=群星联机工具箱
+AppName={cm:ProductName}
+AppVerName={cm:ProductName} {#SmtVersion}
 AppVersion={#SmtVersion}
-AppPublisher=Stellaris Multiplayer Toolkit
-DefaultDirName={localappdata}\Programs\SMT
-DefaultGroupName=群星联机工具箱
-PrivilegesRequired=lowest
+VersionInfoDescription=SMT · 群星联机工具箱安装程序
+VersionInfoProductName=Stellaris Multiplayer Toolkit
+AppPublisher=whystars
+AppPublisherURL=https://github.com/whystars/StellarisMultiplayerToolkit
+AppSupportURL=https://github.com/whystars/StellarisMultiplayerToolkit/issues
+AppUpdatesURL=https://github.com/whystars/StellarisMultiplayerToolkit/releases
+DefaultDirName={autopf}\SMT
+DefaultGroupName={cm:ProductName}
+PrivilegesRequired=admin
+PrivilegesRequiredOverridesAllowed=dialog
+UsePreviousPrivileges=yes
+UsePreviousAppDir=yes
+UsePreviousTasks=yes
+DisableDirPage=no
+DisableWelcomePage=no
+ShowLanguageDialog=yes
+LanguageDetectionMethod=uilanguage
+WizardImageFile=wizard.bmp
+WizardSmallImageFile=wizard-small.bmp
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
-WizardStyle=modern
+WizardStyle=modern dynamic
 DisableProgramGroupPage=yes
 SetupIconFile=..\Desktop\Assets\smt.ico
 UninstallDisplayIcon={app}\SMT.exe
@@ -20,34 +43,81 @@ SolidCompression=yes
 CloseApplications=yes
 RestartApplications=no
 
+[Languages]
+; Vendored ChineseSimplified.isl, revision and license in THIRD-PARTY-NOTICES.txt.
+Name: "zhCN"; MessagesFile: "zh-CN.isl"
+Name: "en"; MessagesFile: "compiler:Default.isl"
+
+[LangOptions]
+zhCN.DialogFontName=Microsoft YaHei UI
+zhCN.DialogFontSize=9
+zhCN.WelcomeFontName=Microsoft YaHei UI
+zhCN.WelcomeFontSize=14
+
+[Messages]
+; Inno asks for the install scope before it can resolve the localized AppName.
+zhCN.PrivilegesRequiredOverrideTitle=选择安装范围
+zhCN.PrivilegesRequiredOverrideInstruction=为谁安装{#TitleZh}？
+zhCN.PrivilegesRequiredOverrideText1=为所有用户安装需要管理员权限。
+zhCN.PrivilegesRequiredOverrideText2=仅为当前用户安装无需管理员权限。
+en.PrivilegesRequiredOverrideInstruction=Who can use SMT?
+en.PrivilegesRequiredOverrideText1=Installing {#TitleEn} for all users requires administrator privileges. You can also install just for yourself.
+en.PrivilegesRequiredOverrideText2=You can install just for yourself or for all users. Installing for all users requires administrator privileges.
+
+zhCN.SelectTasksLabel2=开始菜单中会自动添加[name]。如需从桌面启动，请勾选下方选项。
+zhCN.ErrorCreatingDir=无法创建目录：%n%1%n%n请选择可写的安装位置，并检查是否有同名文件
+zhCN.ConfirmUninstall=要卸载 %1 吗？本机的个人设置、历史和备份会保留。
+en.ConfirmUninstall=Uninstall %1? Your personal settings, history and backups will be kept.
+
+[CustomMessages]
+zhCN.ProductName={#TitleZh}
+en.ProductName={#TitleEn}
+zhCN.StartToolkit=立即启动群星联机工具箱(&S)
+en.StartToolkit=&Launch Stellaris Multiplayer Toolkit
+zhCN.RuntimePrompt=需要 .NET 10 桌面运行时 (x64)。是否打开微软官方下载页？安装运行时后，请重新运行此安装包。
+en.RuntimePrompt=SMT requires .NET 10 Desktop Runtime (x64). Open the Microsoft download page? Run Setup again after installing the runtime.
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
+
 [Files]
 Source: "..\artifacts\smt\app\SMT.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\artifacts\smt\app\SMTLauncher.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "installed.mode"; DestDir: "{app}"; Flags: ignoreversion
+Source: "installed.mode"; DestDir: "{app}"; DestName: "machine.mode"; Flags: ignoreversion; Check: IsAdminInstallMode
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{userprograms}\群星联机工具箱"; Filename: "{app}\SMTLauncher.exe"
+Name: "{autoprograms}\{code:ShortcutName|menu}"; Filename: "{app}\SMTLauncher.exe"; WorkingDir: "{app}"
+Name: "{autodesktop}\{code:ShortcutName|desktop}"; Filename: "{app}\SMTLauncher.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
-[Messages]
-SetupWindowTitle=安装 %1
-ButtonBack=上一步(&B)
-ButtonNext=下一步(&N)
-ButtonCancel=取消
-ButtonInstall=安装(&I)
-ButtonFinish=完成(&F)
-SelectDirLabel3=安装程序将把 [name] 安装到下列文件夹。
-WizardSelectDir=选择安装位置
-WizardReady=准备安装
-ReadyLabel1=准备将 [name] 安装到你的电脑。
-ReadyLabel2a=点击“安装”继续，或点击“上一步”修改设置。
-WizardInstalling=正在安装
-FinishedHeadingLabel=[name] 安装完成
-FinishedLabelNoIcons=已安装 [name]。
-FinishedLabel=已安装 [name]，可从开始菜单打开。
+[Run]
+Filename: "{app}\SMTLauncher.exe"; WorkingDir: "{app}"; Description: "{cm:StartToolkit}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [Code]
+// Keep this install's existing link when the wizard switches languages.
+function ShortcutName(Location: String): String;
+var Folder, Other, LinkPath, Target: String;
+    Shell, Link: Variant;
+begin
+  Result := CustomMessage('ProductName');
+  if Location = 'desktop' then Folder := ExpandConstant('{autodesktop}\')
+  else Folder := ExpandConstant('{autoprograms}\');
+  if Result = '{#TitleZh}' then Other := '{#TitleEn}' else Other := '{#TitleZh}';
+  LinkPath := Folder + Other + '.lnk';
+  if not FileExists(LinkPath) then Exit;
+  try
+    Shell := CreateOleObject('WScript.Shell');
+    Link := Shell.CreateShortcut(LinkPath);
+    Target := Link.TargetPath;
+    if CompareText(Target, ExpandConstant('{app}\SMTLauncher.exe')) = 0 then
+      Result := Other;
+  except
+    Log('Could not inspect previous shortcut. Using the selected language.');
+  end;
+end;
+
 function RuntimeAt(Root: String): Boolean;
 var FindRec: TFindRec;
     Pattern: String;
@@ -84,9 +154,10 @@ var Root: String;
 begin
   Root := RuntimeRoot(0);
   if RuntimeAt(Root) then begin Result := True; Exit; end;
+  if RuntimeAt(ExpandConstant('{commonpf64}\dotnet')) then begin Result := True; Exit; end;
+  if IsAdminInstallMode then begin Result := False; Exit; end;
   Root := RuntimeRoot(1);
   if RuntimeAt(Root) then begin Result := True; Exit; end;
-  if RuntimeAt(ExpandConstant('{autopf}\dotnet')) then begin Result := True; Exit; end;
   Result := RuntimeAt(ExpandConstant('{localappdata}\Microsoft\dotnet'));
 end;
 
@@ -95,7 +166,7 @@ var Code: Integer;
 begin
   Result := HasDesktopRuntime();
   if not Result and not WizardSilent() then begin
-    if MsgBox('未检测到 .NET 10 Desktop Runtime（x64）。它不会随本应用安装。是否打开微软官方下载页？安装完成后请重新运行安装包。',mbConfirmation,MB_YESNO) = IDYES then
+    if MsgBox(CustomMessage('RuntimePrompt'),mbConfirmation,MB_YESNO) = IDYES then
       ShellExec('open', 'https://dotnet.microsoft.com/download/dotnet/10.0', '', '', SW_SHOWNORMAL, ewNoWait, Code);
   end;
 end;
