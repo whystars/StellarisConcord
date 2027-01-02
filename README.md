@@ -7,7 +7,7 @@
 <h1 align="center">SMT · 群星联机工具箱</h1>
 <p align="center">Stellaris Multiplayer Toolkit</p>
 <p align="center">
-  <img src="https://img.shields.io/badge/preview-0.2.0--beta.1-24697b" alt="0.2.0-beta.1">
+  <img src="https://img.shields.io/badge/preview-0.2.0--beta.2-24697b" alt="0.2.0-beta.2">
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0669ad" alt="Windows 10 / 11 x64">
   <a href="https://dotnet.microsoft.com/download/dotnet/10.0"><img src="https://img.shields.io/badge/.NET_Desktop_Runtime-10_x64-512bd4" alt=".NET Desktop Runtime 10 x64"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-3e5766" alt="GPL-3.0-only"></a>
@@ -16,11 +16,11 @@
 
 联机前先互发环境指纹。如果指纹不同，导入全队报告，就能核对哪些人启用了不同的 Mod、谁的创意工坊版本可能落后，或哪些文件受加载顺序影响。房主也可以是需要更新的人。
 
-**[v0.2.0-beta.1 公开预览版](https://github.com/whystars/StellarisMultiplayerToolkit/releases/tag/v0.2.0-beta.1)**　[下载安装版](https://github.com/whystars/StellarisMultiplayerToolkit/releases/download/v0.2.0-beta.1/SMT-Setup-x64.exe) · [下载便携版](https://github.com/whystars/StellarisMultiplayerToolkit/releases/download/v0.2.0-beta.1/SMT-Portable-x64.exe) · [校验值](https://github.com/whystars/StellarisMultiplayerToolkit/releases/download/v0.2.0-beta.1/SHA256SUMS.txt) · [完整源码](https://github.com/whystars/StellarisMultiplayerToolkit/releases/download/v0.2.0-beta.1/SMT-0.2.0-beta.1-source.zip)
+**[v0.2.0-beta.2 公开预览版](https://github.com/whystars/StellarisMultiplayerToolkit/releases/tag/v0.2.0-beta.2)**　[下载安装版](https://github.com/whystars/StellarisMultiplayerToolkit/releases/download/v0.2.0-beta.2/SMT-Setup-x64.exe) · [下载便携版](https://github.com/whystars/StellarisMultiplayerToolkit/releases/download/v0.2.0-beta.2/SMT-Portable-x64.exe) · [校验值](https://github.com/whystars/StellarisMultiplayerToolkit/releases/download/v0.2.0-beta.2/SHA256SUMS.txt) · [完整源码](https://github.com/whystars/StellarisMultiplayerToolkit/releases/download/v0.2.0-beta.2/SMT-0.2.0-beta.2-source.zip)
 
 请全队使用同一版本重新校验。首次使用可参考[预览版试用流程](docs/PREVIEW.md)。更新清单由维护者签名，两个 EXE 均未使用 Windows Authenticode 签名。
 
-> **下载的是 beta.1**，安装版仅为当前用户安装。以下截图和说明对应 [beta.2 候选版](docs/releases/v0.2.0-beta.2.md)，安装向导和界面已有变化。
+[本版变化与已知限制](docs/releases/v0.2.0-beta.2.md)
 
 ## 运行环境
 

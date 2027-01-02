@@ -1,6 +1,6 @@
 # SMT 发布流程
 
-[v0.2.0-beta.1](https://github.com/whystars/StellarisMultiplayerToolkit/releases/tag/v0.2.0-beta.1) 已公开。[beta.2 发布说明](releases/v0.2.0-beta.2.md)待确认，核对[验证记录](../VALIDATION.md)后再签发。保留现有提交历史和更新签名身份。
+[v0.2.0-beta.2](https://github.com/whystars/StellarisMultiplayerToolkit/releases/tag/v0.2.0-beta.2) 已公开，沿用原维护者的更新签名。详见[发布说明](releases/v0.2.0-beta.2.md)和[验证记录](../VALIDATION.md)。
 
 ## 构建
 
@@ -60,8 +60,8 @@ dotnet run --project Tests -c Release --no-build -- --verify-release $version ("
 ```text
 latest/update.json
 latest/update.sig
-v0.2.0-beta.1/SMT-Portable-x64.exe
-v0.2.0-beta.1/SMT-Setup-x64.exe
+v0.2.0-beta.2/SMT-Portable-x64.exe
+v0.2.0-beta.2/SMT-Setup-x64.exe
 ```
 
 发布验收涵盖断网、超时、HTTP 错误、过期镜像、签名异常、下载摘要不符、空间不足、取消、文件占用、回退及重启。真实线路与模拟响应分开记录。

@@ -6,7 +6,7 @@
 </p>
 <h1 align="center">SMT · Stellaris Multiplayer Toolkit</h1>
 <p align="center">
-  <img src="https://img.shields.io/badge/preview-0.2.0--beta.1-24697b" alt="0.2.0-beta.1">
+  <img src="https://img.shields.io/badge/preview-0.2.0--beta.2-24697b" alt="0.2.0-beta.2">
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0669ad" alt="Windows 10 / 11 x64">
   <a href="https://dotnet.microsoft.com/download/dotnet/10.0"><img src="https://img.shields.io/badge/.NET_Desktop_Runtime-10_x64-512bd4" alt=".NET Desktop Runtime 10 x64"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-3e5766" alt="GPL-3.0-only"></a>
@@ -15,11 +15,11 @@
 
 Compare your environment fingerprint with other Stellaris players before starting the game. When results differ, compare Steam Workshop revisions, timestamps, declared versions and load order, then recheck the affected players.
 
-**[v0.2.0-beta.1 public preview](https://github.com/whystars/StellarisMultiplayerToolkit/releases/tag/v0.2.0-beta.1)**　[Installer](https://github.com/whystars/StellarisMultiplayerToolkit/releases/download/v0.2.0-beta.1/SMT-Setup-x64.exe) · [Portable](https://github.com/whystars/StellarisMultiplayerToolkit/releases/download/v0.2.0-beta.1/SMT-Portable-x64.exe) · [Checksums](https://github.com/whystars/StellarisMultiplayerToolkit/releases/download/v0.2.0-beta.1/SHA256SUMS.txt) · [Source code](https://github.com/whystars/StellarisMultiplayerToolkit/releases/download/v0.2.0-beta.1/SMT-0.2.0-beta.1-source.zip)
+**[v0.2.0-beta.2 public preview](https://github.com/whystars/StellarisMultiplayerToolkit/releases/tag/v0.2.0-beta.2)**　[Installer](https://github.com/whystars/StellarisMultiplayerToolkit/releases/download/v0.2.0-beta.2/SMT-Setup-x64.exe) · [Portable](https://github.com/whystars/StellarisMultiplayerToolkit/releases/download/v0.2.0-beta.2/SMT-Portable-x64.exe) · [Checksums](https://github.com/whystars/StellarisMultiplayerToolkit/releases/download/v0.2.0-beta.2/SHA256SUMS.txt) · [Source code](https://github.com/whystars/StellarisMultiplayerToolkit/releases/download/v0.2.0-beta.2/SMT-0.2.0-beta.2-source.zip)
 
 Everyone in the group should generate fresh reports with the same version. The maintainer signs the update manifest. Neither EXE has a Windows Authenticode signature.
 
-> **The downloads above are beta.1**, which installs for the current user. The screenshots and instructions below describe the [beta.2 candidate](docs/releases/v0.2.0-beta.2.md).
+[Release notes and known limitations](docs/releases/v0.2.0-beta.2.md)
 
 ## Requirements
 

@@ -1,6 +1,6 @@
 # SMT 预览版试用指南
 
-从[发布列表](https://github.com/whystars/StellarisMultiplayerToolkit/releases)选择同一版本，确保全队版本一致。安装 [.NET 10 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/10.0) 后，运行便携版或安装版。[使用步骤和数据位置](../README.md)已列出。
+请全队使用同一版本，当前公开预览版为 [v0.2.0-beta.2](https://github.com/whystars/StellarisMultiplayerToolkit/releases/tag/v0.2.0-beta.2)。安装 [.NET 10 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/10.0) 后，运行便携版或安装版。[使用步骤和数据位置](../README.md)已列出。
 
 ## 安装和首次启动
 
